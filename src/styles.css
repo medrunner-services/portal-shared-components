@@ -5,7 +5,7 @@
 :root { --mr-discord-font: Whitney,'gg sans','Helvetica Neue',Arial,sans-serif; }
 .mr-discord-content,.discord-reference,.mr-discord-component,.mr-chat,.mr-chat-composer { font-family:var(--mr-discord-font); }
 .mr-chat-composer :is(input,textarea,button) { font:inherit; }
-.mr-discord-content pre,.mr-discord-content code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+.mr-discord-content pre,.mr-discord-content code,.mr-discord-component code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
 .mr-chat { --mr-chat-bg:#313338; --mr-chat-fg:#dbdee1; --mr-client-name:#fff; --mr-staff-name:#ff6b6b; --mr-chat-muted:#b5bac1; --mr-chat-hover:#2b2d31; color:var(--mr-chat-fg); background:var(--mr-chat-bg); position:relative; }
 .mr-chat[data-theme=light] { --mr-chat-bg:#fff; --mr-chat-fg:#313338; --mr-client-name:#232428; --mr-staff-name:#b42318; --mr-chat-muted:#5c6067; --mr-chat-hover:#f2f3f5; }
 .mr-chat button { font:inherit; color:inherit; cursor:pointer; }
@@ -52,3 +52,5 @@
 @media(hover:none) { .mr-chat-actions { opacity:1; pointer-events:auto; } }
 .mr-chat button { border:0; background:transparent; }
 .mr-chat button.mr-chat-latest { background:#5865f2; }
+
+.mr-discord-component button { font:inherit; }
