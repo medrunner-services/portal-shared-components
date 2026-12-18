@@ -6,7 +6,8 @@
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
-    }
+    },
+    "./styles.css": "./src/styles.css"
   },
   "repository": {
     "type": "git",

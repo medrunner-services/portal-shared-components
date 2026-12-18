@@ -1,3 +1,7 @@
+export { createChatWindow, updateMessageReferences } from './chat-window.js';
+import { createChatComponents } from './chat.js';
+export { ChatActions, ChatTypingIndicator } from './chat.js';
+export * from './chat-state.js';
 import { computed, defineComponent, h, inject, onMounted, ref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
@@ -102,7 +106,7 @@ export const DiscordReference = defineComponent({
       }
       const label = entity?.name ?? `${options.labels.unavailable()} (${props.id})`;
       const light = props.lightTheme ?? options.light?.() ?? false;
-      const mention = h('discord-mention', { style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h('discord-mention', { class: 'mr-discord-component', style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
         src: failed.value > 1 ? localAvatar : failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
@@ -139,7 +143,7 @@ export const DiscordContent = defineComponent({
         if (value.tagName === 'CODE') attrs.style = 'background:rgba(127,127,127,.2);color:inherit;border-radius:4px;padding:2px 4px';
         return h(value.tagName.toLowerCase(), attrs, [...value.childNodes].map(node));
       }
-      return h(props.tag, [...fragment.childNodes].map(node));
+      return h(props.tag, { class: 'mr-discord-content' }, [...fragment.childNodes].map(node));
     };
   },
 });
@@ -151,3 +155,6 @@ export const DiscordReferences = {
     app.component('DiscordContent', DiscordContent);
   },
 };
+
+export const { ChatFeed } = createChatComponents(DiscordContent, useOptions);
+export { useChatConversation } from './chat-conversation.js';
