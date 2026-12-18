@@ -56,3 +56,30 @@ test('deduplicates and bounds batches while rendering inert metadata and avatar 
   assert.match(image.src, /^data:image\/svg/);
   app.unmount();
 });
+
+test('one mount turn aggregates references across content and explicit components and remounts reuse cache', async () => {
+  const batches = [];
+  const client = createMetadataClient(async references => { batches.push(references); return references.map(reference => ({reference,status:'resolved',name:'Cached'})); }, '456');
+  const root = document.createElement('div'); document.body.append(root);
+  const mount = () => {
+    const app = createApp({render:()=>h('div',[h(DiscordContent,{text:'<@123> <#234>'}),h(DiscordContent,{text:'<@123> <@&345>'}),h(DiscordReference,{kind:'user',id:'123'})])});
+    app.use(DiscordReferences,{client,guildId:'456',link:url=>url,labels:{loading:()=> 'Loading',unavailable:()=> 'Unavailable'}}); app.mount(root);return app;
+  };
+  let app = mount(); await new Promise(resolve=>setTimeout(resolve,10)); await nextTick();
+  assert.equal(batches.length,1); assert.equal(batches[0].length,3); assert.ok(!root.textContent.includes('Loading'));
+  app.unmount(); app=mount(); await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(batches.length,1);app.unmount();root.remove();
+});
+
+test('frontend cache preserves stale success, retries transient failures and bounds retention and size', async () => {
+  let instant=0, status='resolved', calls=0;
+  const client=createMetadataClient(async references=>{calls++;return references.map(reference=>({reference,status,name:status==='resolved'?'Known':undefined}));},'456',{now:()=>instant,freshMs:10,retentionMs:100,missingMs:5,retryMs:2,maxEntries:2});
+  const reference={kind:'user',id:'123'};
+  await Promise.all([client.load(reference),client.load(reference)]);assert.equal(calls,1);
+  instant=11;status='unavailable';const pending=client.load(reference);assert.equal(client.peek(reference).name,'Known');await pending;
+  assert.equal(client.peek(reference).name,'Known');await client.load(reference);assert.equal(calls,2);
+  instant=14;status='missing';await client.load(reference);assert.equal(client.peek(reference).status,'missing');
+  instant=20;assert.equal(client.peek(reference),undefined);status='resolved';await client.load(reference);
+  await client.load({kind:'user',id:'234'});await client.load({kind:'user',id:'345'});assert.equal(client.peek(reference),undefined);
+  instant=121;assert.equal(client.peek({kind:'user',id:'345'}),undefined);
+});
