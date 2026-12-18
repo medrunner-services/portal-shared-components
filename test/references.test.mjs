@@ -118,3 +118,40 @@ test('cold references show accessible skeletons with avatars only in requested u
   assert.equal(root.querySelectorAll('img').length, 1);
   app.unmount(); root.remove();
 });
+
+test('opt-in compact references hide IDs and expose copy through the context menu', async () => {
+  const client = createMetadataClient(async references => references.map(reference => ({ reference, status: 'resolved', name: 'Medic', color: '#123456' })), '456');
+  const app = createApp({ render: () => h(DiscordReference, { kind: 'role', id: '123456789012345678', navigate: false, hideId: true, idActions: { copy: 'Copy ID', copied: 'Copied', failed: 'Failed' } }) });
+  app.use(DiscordReferences, { client, guildId: '456', link: value => value, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  const root = document.createElement('div'); document.body.append(root); app.mount(root);
+  await new Promise(resolve => setTimeout(resolve, 20)); await nextTick();
+  assert.equal(root.querySelector('.discord-reference').getAttribute('title'), null);
+  assert.doesNotMatch(root.textContent, /123456789012345678/);
+  const reference = root.querySelector('.discord-reference');
+  reference.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true })); await nextTick();
+  assert.match(document.querySelector('[role="menu"]').textContent, /123456789012345678/);
+  const copied = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async value => copied.push(value) } } });
+  document.querySelector('[role="menuitem"]').click(); await nextTick(); await nextTick();
+  assert.deepEqual(copied, ['123456789012345678']);
+  document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })); await nextTick();
+  assert.equal(document.querySelector('[role="menu"]'), null);
+  reference.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'F10', shiftKey: true })); await nextTick();
+  assert.ok(document.querySelector('[role="menu"]'));
+  app.unmount(); root.remove();
+  assert.equal(document.querySelector('[role="menu"]'), null);
+});
+
+test('reference colors react to a portal theme class change without a metadata refresh', async () => {
+  document.documentElement.classList.add('light-fixture');
+  const client = createMetadataClient(async references => references.map(reference => ({ reference, status: 'resolved', name: 'Medic', color: '#57f287' })), '456');
+  const app = createApp({ render: () => h(DiscordReference, { kind: 'role', id: '123', navigate: false }) });
+  app.use(DiscordReferences, { client, guildId: '456', link: value => value, light: () => document.documentElement.classList.contains('light-fixture'), labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  const root = document.createElement('div'); document.body.append(root); app.mount(root);
+  await new Promise(resolve => setTimeout(resolve, 20)); await nextTick();
+  assert.equal(root.querySelector('discord-mention').lightTheme, true);
+  document.documentElement.classList.remove('light-fixture');
+  await new Promise(resolve => setTimeout(resolve, 0)); await nextTick();
+  assert.equal(root.querySelector('discord-mention').lightTheme, false);
+  app.unmount(); root.remove();
+});
