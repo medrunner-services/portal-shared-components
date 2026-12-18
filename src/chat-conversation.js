@@ -21,7 +21,7 @@ export function useChatConversation(options) {
   const closeTransport = () => { composition?.dispose(); composition = undefined; clearTyping(); void transport?.dispose(); transport = undefined; };
   function clear() {
     generation++; eventsVersion++; pinsVersion++; changes.clear(); closeTransport(); window.clear();
-    events.value = []; pins.value = []; pinToken.value = eventToken.value = undefined; reply.value = undefined; pending.value = new Set();
+    loadingPins.value = false; events.value = []; pins.value = []; pinToken.value = eventToken.value = undefined; reply.value = undefined; pending.value = new Set();
   }
   async function loadEvents(older = false) {
     const id = scope().id, token = older ? eventToken.value : undefined;
@@ -103,6 +103,6 @@ export function useChatConversation(options) {
   onBeforeUnmount(clear);
   return { events, pins, morePins: computed(() => !!pinToken.value), moreEvents: computed(() => !!eventToken.value), loadingPins,
     context, typing, reply, pending, stop, activity: text => composition?.activity(text), clear, refresh, loadPins, loadEvents, messageChanged, pin,
-    source: async id => { try { return await window.open(id); } catch (error) { fail(error); return false; } },
-    page: direction => window.page(direction).catch(fail), latest: () => window.clear() };
+    source: async id => { const current = generation; try { return await window.open(id); } catch (error) { if (current === generation) fail(error); return false; } },
+    page: direction => { const current = generation; return window.page(direction).catch(error => { if (current === generation) fail(error); }); }, latest: () => window.clear() };
 }
