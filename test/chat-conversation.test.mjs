@@ -90,3 +90,21 @@ test('out-of-order message fetches cannot replace deletion with an older source 
   assert.equal(f.updates.length, 1); assert.equal(f.updates[0].deleted, true);
   f.app.unmount();
 });
+
+test('late source/context failures cannot clear the newly selected authorized scope', async () => {
+  for (const operation of ['source', 'page']) {
+    let reject;
+    const f = fixture({ context: async (id, token) => operation === 'page' && !token
+      ? { data: [message(id)], olderToken: 'older' }
+      : new Promise((_, fail) => { reject = fail; }) });
+    await flush();
+    if (operation === 'page') await f.conversation.source('source');
+    const pending = operation === 'source' ? f.conversation.source('source') : f.conversation.page('older');
+    f.scope.id = 'b'; await flush();
+    const current = f.sessions.at(-1);
+    reject({ status: 403 }); await pending;
+    assert.equal(current.disposed, false); assert.deepEqual(f.errors, []);
+    assert.equal(f.conversation.typing.value.conversationId, 'b');
+    f.app.unmount();
+  }
+});
