@@ -133,3 +133,33 @@ test('scroll anchoring preserves a middle row through prepend/expansion and disp
   scroll.dispose(); const before = top; height += 100; content.append(document.createElement('p')); await flush(); assert.equal(top, before);
   container.remove();
 });
+
+test('message actions rebind outside-click dismissal after a PiP document adoption', async () => {
+  const app = mount(() => h(ChatActions, { label: 'Actions', actions: [{ id: 'reply', label: 'Reply' }] }));
+  await flush();
+  const pip = new JSDOM('<body></body>', { pretendToBeVisual: true });
+  const actions = document.querySelector('.mr-chat-actions');
+  pip.window.document.body.append(pip.window.document.adoptNode(actions));
+  actions.querySelector('.mr-chat-trigger').click(); await flush();
+  assert.ok(actions.querySelector('[role=menu]'));
+  pip.window.document.body.dispatchEvent(new pip.window.MouseEvent('pointerdown', { bubbles: true, composed: true })); await flush();
+  assert.equal(actions.querySelector('[role=menu]'), null);
+  app.unmount(); pip.window.close();
+});
+
+test('scroll frames move to the active PiP window and cancel work in the previous document', () => {
+  const container = document.createElement('div'), content = document.createElement('div'); container.append(content); document.body.append(container);
+  Object.defineProperties(container, { clientHeight: { value: 100 }, scrollHeight: { value: 300 } });
+  const originalFrame = window.requestAnimationFrame, originalCancel = window.cancelAnimationFrame;
+  const openerCancelled = [], pipCancelled = [], scheduled = [];
+  window.requestAnimationFrame = () => 11; window.cancelAnimationFrame = id => openerCancelled.push(id);
+  const pip = new JSDOM('<body></body>', { pretendToBeVisual: true });
+  pip.window.requestAnimationFrame = callback => { scheduled.push(callback); return 22; };
+  pip.window.cancelAnimationFrame = id => pipCancelled.push(id);
+  try {
+    const scroll = createChatScroll(container, content); scroll.update();
+    pip.window.document.body.append(pip.window.document.adoptNode(container)); scroll.update();
+    assert.deepEqual(openerCancelled, [11]); assert.equal(scheduled.length, 1);
+    scroll.dispose(); assert.deepEqual(pipCancelled, [22]);
+  } finally { window.requestAnimationFrame = originalFrame; window.cancelAnimationFrame = originalCancel; container.remove(); pip.window.close(); }
+});

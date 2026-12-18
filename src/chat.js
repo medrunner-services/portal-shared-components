@@ -13,9 +13,17 @@ export const ChatActions = defineComponent({
     const root = ref(), trigger = ref(), menu = ref(), open = ref(false), submitting = ref(false);
     const close = (restore = true) => { open.value = false; if (restore) trigger.value?.focus(); };
     const outside = event => { if (!event.composedPath().includes(root.value)) close(false); };
-    onMounted(() => root.value.ownerDocument.addEventListener('pointerdown', outside));
-    onBeforeUnmount(() => root.value?.ownerDocument.removeEventListener('pointerdown', outside));
+    let owner;
+    const bindOwner = () => {
+      const current = root.value.ownerDocument;
+      if (owner === current) return;
+      owner?.removeEventListener('pointerdown', outside);
+      owner = current; owner.addEventListener('pointerdown', outside);
+    };
+    onMounted(bindOwner);
+    onBeforeUnmount(() => owner?.removeEventListener('pointerdown', outside));
     const toggle = async () => {
+      bindOwner();
       open.value = !open.value;
       if (open.value) { await nextTick(); menu.value?.querySelector('button:not(:disabled)')?.focus(); }
     };

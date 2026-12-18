@@ -106,7 +106,7 @@ export function createCompositionController(report, policy, clock = { now: Date.
 /** Preserve a visible row anchor through prepends, expansion, and native element/font resizing. */
 export function createChatScroll(container, content, callbacks = {}) {
   const view = container.ownerDocument.defaultView;
-  let follow = true, anchor, offset = 0, pending, disposed = false, atTop = false, pinRegion;
+  let follow = true, anchor, offset = 0, pending, pendingView, disposed = false, atTop = false, pinRegion;
   const rows = () => [...container.querySelectorAll('[data-row-key]')];
   const capture = () => {
     follow = container.scrollHeight - container.scrollTop - container.clientHeight < 48;
@@ -133,7 +133,9 @@ export function createChatScroll(container, content, callbacks = {}) {
   const update = () => {
     const nextPin = container.querySelector('.mr-chat-pins');
     if (pinRegion !== nextPin) { if (pinRegion) resize?.unobserve(pinRegion); pinRegion = nextPin; if (pinRegion) resize?.observe(pinRegion); }
-    if (pending === undefined) pending = view.requestAnimationFrame(restore);
+    const currentView = container.ownerDocument.defaultView ?? view;
+    if (pending !== undefined && pendingView !== currentView) { pendingView.cancelAnimationFrame(pending); pending = undefined; }
+    if (pending === undefined) { pendingView = currentView; pending = currentView.requestAnimationFrame(restore); }
   };
   const mutation = new view.MutationObserver(update);
   mutation.observe(container, { childList: true, subtree: true, characterData: true });
@@ -156,7 +158,7 @@ export function createChatScroll(container, content, callbacks = {}) {
     dispose() {
       disposed = true; mutation.disconnect(); resize?.disconnect();
       container.removeEventListener('scroll', capture);
-      if (pending !== undefined) view.cancelAnimationFrame(pending);
+      if (pending !== undefined) pendingView.cancelAnimationFrame(pending);
     },
   };
 }
