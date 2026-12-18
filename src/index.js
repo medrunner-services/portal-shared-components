@@ -1,3 +1,4 @@
+import { prepareDiscordStyles } from './discord-styles.js';
 export { createChatWindow, updateMessageReferences } from './chat-window.js';
 import { createChatComponents } from './chat.js';
 export { ChatActions, ChatTypingIndicator } from './chat.js';
@@ -104,6 +105,7 @@ export const DiscordReference = defineComponent({
       try { await navigator.clipboard.writeText(props.id); copyState.value = props.idActions.copied; }
       catch { copyState.value = props.idActions.failed; }
     }
+    const nativeReady = ref(false);
     const failed = ref(0);
     const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? options.guildId }));
     let mounted = false, generation = 0;
@@ -115,10 +117,10 @@ export const DiscordReference = defineComponent({
       void options.client.load(value).then(finish, finish);
     }
     watch(reference, value => { failed.value = 0; if (mounted) load(value); }, { flush: 'post' });
-    onMounted(() => { mounted = true; load(reference.value); void import('@skyra/discord-components-core/discord-mention.js'); });
+    onMounted(() => { mounted = true; load(reference.value); void import('@skyra/discord-components-core/discord-mention.js').then(() => { prepareDiscordStyles(); nativeReady.value = true; }); });
     return () => {
       const entity = options.client.peek(reference.value);
-      const loading = !entity && resolving.value;
+      const loading = !nativeReady.value || (!entity && resolving.value);
       if (loading) {
         const block = 'display:inline-block;background:rgba(127,127,127,.25);flex-shrink:0;';
         return h('span', {

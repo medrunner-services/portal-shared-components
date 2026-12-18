@@ -44,6 +44,8 @@ test('deduplicates and bounds batches while rendering inert metadata and avatar 
   app.mount('#root');
   await nextTick();
   await customElements.whenDefined('discord-mention');
+  await import('@skyra/discord-components-core/discord-mention.js');
+  await nextTick();
   const root = document.querySelector('#root');
   assert.equal(root.querySelector('discord-mention').lightTheme, true);
   assert.equal(root.querySelectorAll('script').length, 0);

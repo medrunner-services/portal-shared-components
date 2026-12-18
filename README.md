@@ -53,3 +53,9 @@ source windows, per-message invalidation ordering, a single watch/report sequenc
 expiring snapshots and composition lifecycle. The portal owns credentials and its
 normal emergency-notification subscriptions. Each mounted surface owns exactly
 one chat transport; hide, account/scope/access changes and unmount dispose it.
+
+Document PiP adopts the existing chat DOM. Message action listeners and scroll
+frames follow the current owner document. Native Discord elements use their
+normal Lit rendering in the opener; adopted/new elements in PiP receive literal
+local shadow styles because constructed stylesheets cannot cross documents.
+This compatibility adapter is scoped to the Discord elements used by the package.
