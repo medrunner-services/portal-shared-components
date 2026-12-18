@@ -3,7 +3,7 @@ import DOMPurify from 'dompurify';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
 export * from './parser.js';
 const context = Symbol('Discord references');
-const noDecoration = 'text-decoration:none!important';
+const referenceStyle = 'text-decoration:none!important;line-height:1.25';
 const localAvatar = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="16" fill="#5865f2"/><circle cx="16" cy="12" r="5" fill="white"/><path d="M6 28a10 10 0 0 1 20 0" fill="white"/></svg>');
 
 /** Coalesce component requests into bounded batches; display names never become HTML. */
@@ -92,13 +92,13 @@ export const DiscordReference = defineComponent({
       const loading = !entity && resolving.value;
       const label = entity?.name ?? (loading ? options.labels.loading() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
-      const mention = h('discord-mention', { style: noDecoration, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h('discord-mention', { style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
         src: failed.value > 1 ? localAvatar : failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
       }) : null;
       const href = props.navigate ? (props.href ? options.link(props.href) : destination(reference.value, options)) : undefined;
-      const attrs = { title: props.id, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + noDecoration, class: 'discord-reference' };
+      const attrs = { title: props.id, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + referenceStyle, class: 'discord-reference' };
       return href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
     };
   },
