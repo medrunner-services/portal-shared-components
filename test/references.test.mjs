@@ -95,3 +95,26 @@ test('expired negative cache renders an unavailable fallback rather than a stuck
   assert.ok(root.textContent.includes('Unavailable'));assert.equal(root.querySelector('.discord-reference').getAttribute('aria-busy'),'false');
   app.unmount();root.remove();
 });
+
+test('cold references show accessible skeletons with avatars only in requested user placements', async () => {
+  let finish;
+  const client = createMetadataClient(references => new Promise(resolve => { finish = () => resolve(references.map(reference => ({ reference, status: 'resolved', name: 'Medic' }))); }), '456');
+  const root = document.createElement('div'); document.body.append(root);
+  const references = [{ kind: 'user', id: '123' }, { kind: 'user', id: '234', avatar: true }, { kind: 'channel', id: '345', avatar: true }];
+  const app = createApp({ render: () => h('div', references.map(reference => h(DiscordReference, reference))) });
+  app.use(DiscordReferences, { client, guildId: '456', link: url => url, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  app.mount(root);
+  const skeletons = [...root.querySelectorAll('.discord-reference-skeleton')];
+  assert.deepEqual(skeletons.map(item => item.children.length), [1, 2, 1]);
+  assert.ok(skeletons.every(item => item.getAttribute('aria-busy') === 'true' && item.getAttribute('aria-label') === 'Loading' && item.getAttribute('role') === 'status'));
+  assert.equal(root.textContent, '');
+  assert.equal(root.querySelectorAll('a, img, discord-mention').length, 0);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  finish();
+  await Promise.all(references.map(({ kind, id }) => client.load({ kind, id })));
+  await nextTick();
+  assert.equal(root.querySelectorAll('.discord-reference-skeleton').length, 0);
+  assert.equal(root.querySelectorAll('discord-mention').length, 3);
+  assert.equal(root.querySelectorAll('img').length, 1);
+  app.unmount(); root.remove();
+});

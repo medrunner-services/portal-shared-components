@@ -90,7 +90,17 @@ export const DiscordReference = defineComponent({
     return () => {
       const entity = options.client.peek(reference.value);
       const loading = !entity && resolving.value;
-      const label = entity?.name ?? (loading ? options.labels.loading() : `${options.labels.unavailable()} (${props.id})`);
+      if (loading) {
+        const block = 'display:inline-block;background:rgba(127,127,127,.25);flex-shrink:0;';
+        return h('span', {
+          class: 'discord-reference discord-reference-skeleton', role: 'status', 'aria-busy': true, 'aria-label': options.labels.loading(),
+          style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;' + referenceStyle,
+        }, [
+          props.avatar && props.kind === 'user' ? h('span', { 'aria-hidden': true, style: block + 'width:24px;height:24px;border-radius:50%' }) : null,
+          h('span', { 'aria-hidden': true, style: block + 'width:6em;max-width:100%;height:1em;border-radius:4px' }),
+        ]);
+      }
+      const label = entity?.name ?? `${options.labels.unavailable()} (${props.id})`;
       const light = props.lightTheme ?? options.light?.() ?? false;
       const mention = h('discord-mention', { style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
