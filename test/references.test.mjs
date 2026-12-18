@@ -83,3 +83,15 @@ test('frontend cache preserves stale success, retries transient failures and bou
   await client.load({kind:'user',id:'234'});await client.load({kind:'user',id:'345'});assert.equal(client.peek(reference),undefined);
   instant=121;assert.equal(client.peek({kind:'user',id:'345'}),undefined);
 });
+
+test('expired negative cache renders an unavailable fallback rather than a stuck loading state', async () => {
+  let instant=0;
+  const client=createMetadataClient(async references=>references.map(reference=>({reference,status:'unavailable'})),'456',{now:()=>instant,retryMs:2});
+  const light=(await import('vue')).ref(false),root=document.createElement('div');document.body.append(root);
+  const app=createApp({render:()=>h(DiscordReference,{kind:'user',id:'123',lightTheme:light.value})});
+  app.use(DiscordReferences,{client,guildId:'456',link:url=>url,labels:{loading:()=> 'Loading',unavailable:()=> 'Unavailable'}});app.mount(root);
+  await new Promise(resolve=>setTimeout(resolve,10));await nextTick();
+  instant=3;light.value=true;await nextTick();
+  assert.ok(root.textContent.includes('Unavailable'));assert.equal(root.querySelector('.discord-reference').getAttribute('aria-busy'),'false');
+  app.unmount();root.remove();
+});

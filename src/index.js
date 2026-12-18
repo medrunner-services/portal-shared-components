@@ -77,12 +77,19 @@ export const DiscordReference = defineComponent({
     const options = useOptions();
     const failed = ref(0);
     const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? options.guildId }));
-    let mounted = false;
-    watch(reference, value => { failed.value = 0; if (mounted) void options.client.load(value); }, { flush: 'post' });
-    onMounted(() => { mounted = true; void options.client.load(reference.value); void import('@skyra/discord-components-core/discord-mention.js'); });
+    let mounted = false, generation = 0;
+    const resolving = ref(true);
+    function load(value) {
+      const current = ++generation;
+      resolving.value = true;
+      const finish = () => { if (current === generation) resolving.value = false; };
+      void options.client.load(value).then(finish, finish);
+    }
+    watch(reference, value => { failed.value = 0; if (mounted) load(value); }, { flush: 'post' });
+    onMounted(() => { mounted = true; load(reference.value); void import('@skyra/discord-components-core/discord-mention.js'); });
     return () => {
       const entity = options.client.peek(reference.value);
-      const loading = !entity;
+      const loading = !entity && resolving.value;
       const label = entity?.name ?? (loading ? options.labels.loading() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const mention = h('discord-mention', { style: noDecoration, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
