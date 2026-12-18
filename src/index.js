@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, inject, onMounted, ref, watch } from 'vue';
+import { computed, defineComponent, h, inject, onMounted, onBeforeUnmount, nextTick, Teleport, ref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
 export * from './parser.js';
@@ -72,9 +72,34 @@ function destination(reference, options) {
 
 export const DiscordReference = defineComponent({
   name: 'DiscordReference',
-  props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true } },
+  props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true }, hideId: Boolean, idActions: Object },
   setup(props) {
     const options = useOptions();
+    const details = ref(null);
+    let previousFocus;
+    const copyState = ref('');
+    const menu = ref(null);
+    function closeDetails(event) {
+      if (!event || !menu.value?.contains(event.target)) details.value = null;
+    }
+    function showDetails(event) {
+      if (!props.idActions) return;
+      if (event.type === 'keydown' && event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = event.currentTarget.getBoundingClientRect();
+      previousFocus = document.activeElement;
+      details.value = { left: Math.max(8, Math.min(event.clientX || rect.left, window.innerWidth - 260)), top: Math.max(8, Math.min(event.clientY || rect.bottom, window.innerHeight - 100)) };
+      copyState.value = '';
+      void nextTick(() => menu.value?.querySelector('button')?.focus());
+    }
+    function escapeDetails(event) { if (event.key === 'Escape' && details.value) { event.preventDefault(); closeDetails(); previousFocus?.focus?.({ preventScroll: true }); } }
+    watch(details, value => { const method = value ? 'addEventListener' : 'removeEventListener'; document[method]('pointerdown', closeDetails); document[method]('keydown', escapeDetails); });
+    onBeforeUnmount(() => { document.removeEventListener('pointerdown', closeDetails); document.removeEventListener('keydown', escapeDetails); });
+    async function copyId() {
+      try { await navigator.clipboard.writeText(props.id); copyState.value = props.idActions.copied; }
+      catch { copyState.value = props.idActions.failed; }
+    }
     const failed = ref(0);
     const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? options.guildId }));
     let mounted = false, generation = 0;
@@ -100,7 +125,7 @@ export const DiscordReference = defineComponent({
           h('span', { 'aria-hidden': true, style: block + 'width:6em;max-width:100%;height:1em;border-radius:4px' }),
         ]);
       }
-      const label = entity?.name ?? `${options.labels.unavailable()} (${props.id})`;
+      const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const mention = h('discord-mention', { style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
@@ -108,8 +133,14 @@ export const DiscordReference = defineComponent({
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
       }) : null;
       const href = props.navigate ? (props.href ? options.link(props.href) : destination(reference.value, options)) : undefined;
-      const attrs = { title: props.id, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + referenceStyle, class: 'discord-reference' };
-      return href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
+      const attrs = { title: props.hideId ? undefined : props.id, onContextmenu: showDetails, onKeydown: showDetails, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + referenceStyle, class: 'discord-reference' };
+      const referenceNode = href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
+      if (!details.value) return referenceNode;
+      return h('span', { style: 'display:contents' }, [referenceNode, h(Teleport, { to: 'body' }, h('div', {
+        ref: menu, role: 'menu', 'aria-label': props.idActions.copy,
+        style: `position:fixed;left:${details.value.left}px;top:${details.value.top}px;z-index:10000;min-width:220px;padding:8px;border:1px solid #6b7280;border-radius:8px;background:${light ? '#fff' : '#1f2937'};color:${light ? '#111827' : '#f9fafb'};box-shadow:0 6px 20px #0003;font:14px system-ui`,
+        onMousedown: event => event.preventDefault(), onContextmenu: event => event.preventDefault(),
+      }, [h('code', { style: 'display:block;padding:4px 8px;user-select:all' }, props.id), h('button', { type: 'button', role: 'menuitem', 'aria-label': `${props.idActions.copy} ${props.id}`, onClick: copyId, style: 'display:block;width:100%;padding:6px 8px;text-align:left;background:transparent;color:inherit;border:0;cursor:pointer' }, copyState.value || props.idActions.copy), h('span', { role: 'status', style: 'position:absolute;width:1px;height:1px;overflow:hidden' }, copyState.value)]))]);
     };
   },
 });
@@ -146,7 +177,13 @@ export const DiscordContent = defineComponent({
 
 export const DiscordReferences = {
   install(app, options) {
-    app.provide(context, options);
+    const light = ref(options.light?.() ?? false);
+    if (typeof window !== 'undefined') {
+      const observer = new window.MutationObserver(() => { light.value = options.light?.() ?? false; });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      app.onUnmount(() => observer.disconnect());
+    }
+    app.provide(context, { ...options, light: () => light.value });
     app.component('DiscordReference', DiscordReference);
     app.component('DiscordContent', DiscordContent);
   },
