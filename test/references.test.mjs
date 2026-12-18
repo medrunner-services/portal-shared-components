@@ -56,3 +56,65 @@ test('deduplicates and bounds batches while rendering inert metadata and avatar 
   assert.match(image.src, /^data:image\/svg/);
   app.unmount();
 });
+
+test('one mount turn aggregates references across content and explicit components and remounts reuse cache', async () => {
+  const batches = [];
+  const client = createMetadataClient(async references => { batches.push(references); return references.map(reference => ({reference,status:'resolved',name:'Cached'})); }, '456');
+  const root = document.createElement('div'); document.body.append(root);
+  const mount = () => {
+    const app = createApp({render:()=>h('div',[h(DiscordContent,{text:'<@123> <#234>'}),h(DiscordContent,{text:'<@123> <@&345>'}),h(DiscordReference,{kind:'user',id:'123'})])});
+    app.use(DiscordReferences,{client,guildId:'456',link:url=>url,labels:{loading:()=> 'Loading',unavailable:()=> 'Unavailable'}}); app.mount(root);return app;
+  };
+  let app = mount(); await new Promise(resolve=>setTimeout(resolve,10)); await nextTick();
+  assert.equal(batches.length,1); assert.equal(batches[0].length,3); assert.ok(!root.textContent.includes('Loading'));
+  app.unmount(); app=mount(); await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(batches.length,1);app.unmount();root.remove();
+});
+
+test('frontend cache preserves stale success, retries transient failures and bounds retention and size', async () => {
+  let instant=0, status='resolved', calls=0;
+  const client=createMetadataClient(async references=>{calls++;return references.map(reference=>({reference,status,name:status==='resolved'?'Known':undefined}));},'456',{now:()=>instant,freshMs:10,retentionMs:100,missingMs:5,retryMs:2,maxEntries:2});
+  const reference={kind:'user',id:'123'};
+  await Promise.all([client.load(reference),client.load(reference)]);assert.equal(calls,1);
+  instant=11;status='unavailable';const pending=client.load(reference);assert.equal(client.peek(reference).name,'Known');await pending;
+  assert.equal(client.peek(reference).name,'Known');await client.load(reference);assert.equal(calls,2);
+  instant=14;status='missing';await client.load(reference);assert.equal(client.peek(reference).status,'missing');
+  instant=20;assert.equal(client.peek(reference),undefined);status='resolved';await client.load(reference);
+  await client.load({kind:'user',id:'234'});await client.load({kind:'user',id:'345'});assert.equal(client.peek(reference),undefined);
+  instant=121;assert.equal(client.peek({kind:'user',id:'345'}),undefined);
+});
+
+test('expired negative cache renders an unavailable fallback rather than a stuck loading state', async () => {
+  let instant=0;
+  const client=createMetadataClient(async references=>references.map(reference=>({reference,status:'unavailable'})),'456',{now:()=>instant,retryMs:2});
+  const light=(await import('vue')).ref(false),root=document.createElement('div');document.body.append(root);
+  const app=createApp({render:()=>h(DiscordReference,{kind:'user',id:'123',lightTheme:light.value})});
+  app.use(DiscordReferences,{client,guildId:'456',link:url=>url,labels:{loading:()=> 'Loading',unavailable:()=> 'Unavailable'}});app.mount(root);
+  await new Promise(resolve=>setTimeout(resolve,10));await nextTick();
+  instant=3;light.value=true;await nextTick();
+  assert.ok(root.textContent.includes('Unavailable'));assert.equal(root.querySelector('.discord-reference').getAttribute('aria-busy'),'false');
+  app.unmount();root.remove();
+});
+
+test('cold references show accessible skeletons with avatars only in requested user placements', async () => {
+  let finish;
+  const client = createMetadataClient(references => new Promise(resolve => { finish = () => resolve(references.map(reference => ({ reference, status: 'resolved', name: 'Medic' }))); }), '456');
+  const root = document.createElement('div'); document.body.append(root);
+  const references = [{ kind: 'user', id: '123' }, { kind: 'user', id: '234', avatar: true }, { kind: 'channel', id: '345', avatar: true }];
+  const app = createApp({ render: () => h('div', references.map(reference => h(DiscordReference, reference))) });
+  app.use(DiscordReferences, { client, guildId: '456', link: url => url, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  app.mount(root);
+  const skeletons = [...root.querySelectorAll('.discord-reference-skeleton')];
+  assert.deepEqual(skeletons.map(item => item.children.length), [1, 2, 1]);
+  assert.ok(skeletons.every(item => item.getAttribute('aria-busy') === 'true' && item.getAttribute('aria-label') === 'Loading' && item.getAttribute('role') === 'status'));
+  assert.equal(root.textContent, '');
+  assert.equal(root.querySelectorAll('a, img, discord-mention').length, 0);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  finish();
+  await Promise.all(references.map(({ kind, id }) => client.load({ kind, id })));
+  await nextTick();
+  assert.equal(root.querySelectorAll('.discord-reference-skeleton').length, 0);
+  assert.equal(root.querySelectorAll('discord-mention').length, 3);
+  assert.equal(root.querySelectorAll('img').length, 1);
+  app.unmount(); root.remove();
+});

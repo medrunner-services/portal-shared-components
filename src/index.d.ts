@@ -2,7 +2,8 @@ import type { App, DefineComponent } from 'vue';
 export interface EntityReference { kind: string; id: string; guildId?: string | null }
 export interface EntityResult { reference: EntityReference; status: string; name?: string | null; avatarUrl?: string | null; color?: string | null; channelType?: number | null }
 export interface MetadataClient { peek(reference: EntityReference): EntityResult | undefined; load(reference: EntityReference): Promise<EntityResult | undefined> }
-export function createMetadataClient(resolve: (references: EntityReference[]) => Promise<EntityResult[]>, guildId?: string): MetadataClient;
+export interface MetadataCacheOptions { freshMs?: number; retentionMs?: number; missingMs?: number; retryMs?: number; maxEntries?: number; now?: () => number }
+export function createMetadataClient(resolve: (references: EntityReference[]) => Promise<EntityResult[]>, guildId?: string, options?: MetadataCacheOptions): MetadataClient;
 export function referenceKey(reference: EntityReference): string;
 export function parseContent(text?: string | null, options?: { legacy?: boolean; timestamp?: (seconds: number, format: string) => { label: string; title: string } }): { html: string; references: EntityReference[] };
 export function plainText(text: string | null | undefined, lookup: MetadataClient['peek'], substitutions?: Record<string, string>, options?: object): string;

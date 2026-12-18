@@ -1,46 +1,60 @@
-import { computed, defineComponent, h, inject, onMounted, ref, watch, watchEffect } from 'vue';
+import { computed, defineComponent, h, inject, onMounted, ref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
 export * from './parser.js';
 const context = Symbol('Discord references');
-const noDecoration = 'text-decoration:none!important';
+const referenceStyle = 'text-decoration:none!important;line-height:1.25';
 const localAvatar = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="16" fill="#5865f2"/><circle cx="16" cy="12" r="5" fill="white"/><path d="M6 28a10 10 0 0 1 20 0" fill="white"/></svg>');
 
 /** Coalesce component requests into bounded batches; display names never become HTML. */
-export function createMetadataClient(resolve, guildId) {
+export function createMetadataClient(resolve, guildId, options = {}) {
+  const { freshMs = 60_000, retentionMs = 900_000, missingMs = 15_000, retryMs = 2_000, maxEntries = 2000, now = Date.now } = options;
   const entries = new Map(), pending = new Map();
   const revision = ref(0);
-  let scheduled = false;
+  let scheduled = false, flushing = false;
   const normalize = reference => ({ ...reference, guildId: reference.guildId ?? guildId });
   const peek = reference => {
     revision.value;
-    return entries.get(referenceKey(normalize(reference)))?.result;
+    const key = referenceKey(normalize(reference));
+    const entry = entries.get(key);
+    if (entry?.retainUntil > now()) return entry.result;
+    entries.delete(key);
   };
   const load = reference => {
     reference = normalize(reference);
     const key = referenceKey(reference);
-    if (entries.get(key)?.until > Date.now()) return Promise.resolve(peek(reference));
+    const entry = entries.get(key);
+    if (entry?.until > now() && entry.retainUntil > now()) return Promise.resolve(entry.result);
     if (pending.has(key)) return pending.get(key).promise;
     let complete;
     const promise = new Promise(done => { complete = done; });
     pending.set(key, { reference, promise, complete });
-    if (!scheduled) { scheduled = true; queueMicrotask(flush); }
+    // One macrotask includes Vue's mounted hooks and post-flush updates across sibling surfaces.
+    if (!scheduled && !flushing) { scheduled = true; setTimeout(flush, 0); }
     return promise;
   };
   async function flush() {
-    scheduled = false;
-    const batch = [...pending.entries()].filter(([, value]) => !value.started).slice(0, 100);
-    for (const [, item] of batch) item.started = true;
-    if ([...pending.values()].some(value => !value.started)) { scheduled = true; queueMicrotask(flush); }
-    let results = [];
-    try { results = await resolve(batch.map(([, item]) => item.reference)); } catch { /* Per-reference unavailable fallback. */ }
-    for (const [key, item] of batch) {
-      const result = results.find(result => referenceKey(normalize(result.reference)) === key) ?? { reference: item.reference, status: 'unavailable' };
-      if (entries.size >= 2000) entries.delete(entries.keys().next().value);
-      entries.set(key, { result, until: Date.now() + 60000 });
-      pending.delete(key); item.complete(result);
-    }
-    revision.value++;
+    scheduled = false; flushing = true;
+    try {
+      while (pending.size) {
+        const batch = [...pending.entries()].slice(0, 100);
+        let results = [];
+        try { results = await resolve(batch.map(([, item]) => item.reference)); } catch { /* Retryable per-reference failure. */ }
+        if (!Array.isArray(results)) results = [];
+        for (const [key, item] of batch) {
+          const result = results.find(result => result?.reference && referenceKey(normalize(result.reference)) === key) ?? { reference: item.reference, status: 'unavailable' };
+          const current = entries.get(key), instant = now();
+          const preserved = result.status === 'unavailable' && current?.result.status === 'resolved' && current.retainUntil > instant;
+          const duration = result.status === 'resolved' ? freshMs : result.status === 'unavailable' ? retryMs : missingMs;
+          const entry = preserved ? { ...current, until: instant + retryMs } : { result, until: instant + duration, retainUntil: instant + (result.status === 'resolved' ? Math.max(freshMs, retentionMs) : duration) };
+          entries.delete(key);
+          if (entries.size >= maxEntries) entries.delete(entries.keys().next().value);
+          entries.set(key, entry);
+          pending.delete(key); item.complete(entry.result);
+        }
+        revision.value++;
+      }
+    } finally { flushing = false; }
   }
   return { peek, load };
 }
@@ -63,20 +77,38 @@ export const DiscordReference = defineComponent({
     const options = useOptions();
     const failed = ref(0);
     const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? options.guildId }));
-    watch(reference, value => { failed.value = 0; void options.client.load(value); }, { immediate: true });
-    onMounted(() => { void import('@skyra/discord-components-core/discord-mention.js'); });
+    let mounted = false, generation = 0;
+    const resolving = ref(true);
+    function load(value) {
+      const current = ++generation;
+      resolving.value = true;
+      const finish = () => { if (current === generation) resolving.value = false; };
+      void options.client.load(value).then(finish, finish);
+    }
+    watch(reference, value => { failed.value = 0; if (mounted) load(value); }, { flush: 'post' });
+    onMounted(() => { mounted = true; load(reference.value); void import('@skyra/discord-components-core/discord-mention.js'); });
     return () => {
       const entity = options.client.peek(reference.value);
-      const loading = !entity;
-      const label = entity?.name ?? (loading ? options.labels.loading() : `${options.labels.unavailable()} (${props.id})`);
+      const loading = !entity && resolving.value;
+      if (loading) {
+        const block = 'display:inline-block;background:rgba(127,127,127,.25);flex-shrink:0;';
+        return h('span', {
+          class: 'discord-reference discord-reference-skeleton', role: 'status', 'aria-busy': true, 'aria-label': options.labels.loading(),
+          style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;' + referenceStyle,
+        }, [
+          props.avatar && props.kind === 'user' ? h('span', { 'aria-hidden': true, style: block + 'width:24px;height:24px;border-radius:50%' }) : null,
+          h('span', { 'aria-hidden': true, style: block + 'width:6em;max-width:100%;height:1em;border-radius:4px' }),
+        ]);
+      }
+      const label = entity?.name ?? `${options.labels.unavailable()} (${props.id})`;
       const light = props.lightTheme ?? options.light?.() ?? false;
-      const mention = h('discord-mention', { style: noDecoration, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h('discord-mention', { style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
         src: failed.value > 1 ? localAvatar : failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
       }) : null;
       const href = props.navigate ? (props.href ? options.link(props.href) : destination(reference.value, options)) : undefined;
-      const attrs = { title: props.id, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + noDecoration, class: 'discord-reference' };
+      const attrs = { title: props.id, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + referenceStyle, class: 'discord-reference' };
       return href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
     };
   },
@@ -88,7 +120,6 @@ export const DiscordContent = defineComponent({
   setup(props) {
     const options = useOptions();
     const content = computed(() => parseContent(props.text, { legacy: props.legacy, timestamp: options.timestamp }));
-    watchEffect(() => { for (const reference of content.value.references) void options.client.load(reference); });
     return () => {
       const fragment = DOMPurify.sanitize(content.value.html, { RETURN_DOM_FRAGMENT: true });
       function node(value) {
