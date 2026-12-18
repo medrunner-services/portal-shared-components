@@ -1,0 +1,35 @@
+{
+  "name": "@medrunner/portal-shared-components",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/medrunner-services/portal-shared-components"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@skyra/discord-components-core": "4.0.2",
+    "markdown-it": "14.3.3",
+    "dompurify": "3.5.0"
+  },
+  "devDependencies": {
+    "vue": "3.5.47",
+    "jsdom": "29.0.1"
+  },
+  "private": true,
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": ">=26 <27"
+  }
+}

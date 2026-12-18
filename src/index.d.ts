@@ -1,0 +1,25 @@
+import type { App, DefineComponent } from 'vue';
+export interface EntityReference { kind: string; id: string; guildId?: string | null }
+export interface EntityResult { reference: EntityReference; status: string; name?: string | null; avatarUrl?: string | null; color?: string | null; channelType?: number | null }
+export interface MetadataClient { peek(reference: EntityReference): EntityResult | undefined; load(reference: EntityReference): Promise<EntityResult | undefined> }
+export function createMetadataClient(resolve: (references: EntityReference[]) => Promise<EntityResult[]>, guildId?: string): MetadataClient;
+export function referenceKey(reference: EntityReference): string;
+export function parseContent(text?: string | null, options?: { legacy?: boolean; timestamp?: (seconds: number, format: string) => { label: string; title: string } }): { html: string; references: EntityReference[] };
+export function plainText(text: string | null | undefined, lookup: MetadataClient['peek'], substitutions?: Record<string, string>, options?: object): string;
+export function channelPresentation(type?: number | null): string;
+export function safeAvatar(url?: string | null): string | undefined;
+export function defaultAvatar(id: string): string;
+export const DiscordReference: DefineComponent<{kind: string; id: string; guildId?: string; avatar?: boolean; href?: string; highlight?: boolean; navigate?: boolean; lightTheme?: boolean}>;
+export const DiscordContent: DefineComponent<{text?: string | null; legacy?: boolean; highlightId?: string; highlightName?: string; lightTheme?: boolean; tag?: string}>;
+export const DiscordReferences: { install(app: App, options: { client: MetadataClient; guildId?: string; link(url: string): string; light?(): boolean; labels: {loading(): string; unavailable(): string}; timestamp?(seconds: number, format: string): {label: string; title: string} }): void };
+declare module 'vue' {
+  export interface GlobalComponents {
+    DiscordContent: typeof DiscordContent;
+    DiscordReference: typeof DiscordReference;
+  }
+}
+
+export function mentionsUser(text: string | null | undefined, id: string | null | undefined): boolean;
+
+export function roleColor(color: string | null | undefined, light: boolean): string | undefined;
+export function legacyHtmlMentions(message: string | null | undefined, senderId: string | null | undefined, user: {id?: string | null; discordId?: string | null; rsiHandle?: string | null}, substitutions?: Record<string, string>): string;
