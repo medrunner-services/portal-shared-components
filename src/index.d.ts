@@ -1,4 +1,7 @@
+export { createChatWindow, updateMessageReferences } from './chat-window.js';
 import type { App, DefineComponent } from 'vue';
+export * from './chat.js';
+export * from './chat-state.js';
 export interface EntityReference { kind: string; id: string; guildId?: string | null }
 export interface EntityResult { reference: EntityReference; status: string; name?: string | null; avatarUrl?: string | null; color?: string | null; channelType?: number | null }
 export interface MetadataClient { peek(reference: EntityReference): EntityResult | undefined; load(reference: EntityReference): Promise<EntityResult | undefined> }
@@ -24,3 +27,4 @@ export function mentionsUser(text: string | null | undefined, id: string | null 
 
 export function roleColor(color: string | null | undefined, light: boolean): string | undefined;
 export function legacyHtmlMentions(message: string | null | undefined, senderId: string | null | undefined, user: {id?: string | null; discordId?: string | null; rsiHandle?: string | null}, substitutions?: Record<string, string>): string;
+export { useChatConversation } from './chat-conversation.js';

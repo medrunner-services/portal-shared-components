@@ -1,3 +1,7 @@
+export { createChatWindow, updateMessageReferences } from './chat-window.js';
+import { createChatComponents } from './chat.js';
+export { ChatActions, ChatTypingIndicator } from './chat.js';
+export * from './chat-state.js';
 import { computed, defineComponent, h, inject, onMounted, onBeforeUnmount, nextTick, Teleport, ref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
@@ -127,7 +131,7 @@ export const DiscordReference = defineComponent({
       }
       const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
-      const mention = h('discord-mention', { style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h('discord-mention', { class: 'mr-discord-component', style: referenceStyle, key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color: roleColor(entity?.color, light), '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
         src: failed.value > 1 ? localAvatar : failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
@@ -137,8 +141,8 @@ export const DiscordReference = defineComponent({
       const referenceNode = href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
       if (!details.value) return referenceNode;
       return h('span', { style: 'display:contents' }, [referenceNode, h(Teleport, { to: 'body' }, h('div', {
-        ref: menu, role: 'menu', 'aria-label': props.idActions.copy,
-        style: `position:fixed;left:${details.value.left}px;top:${details.value.top}px;z-index:10000;min-width:220px;padding:8px;border:1px solid #6b7280;border-radius:8px;background:${light ? '#fff' : '#1f2937'};color:${light ? '#111827' : '#f9fafb'};box-shadow:0 6px 20px #0003;font:14px system-ui`,
+        ref: menu, class: 'mr-discord-component', role: 'menu', 'aria-label': props.idActions.copy,
+        style: `position:fixed;left:${details.value.left}px;top:${details.value.top}px;z-index:10000;min-width:220px;padding:8px;border:1px solid #6b7280;border-radius:8px;background:${light ? '#fff' : '#1f2937'};color:${light ? '#111827' : '#f9fafb'};box-shadow:0 6px 20px #0003;font:14px var(--mr-discord-font)`,
         onMousedown: event => event.preventDefault(), onContextmenu: event => event.preventDefault(),
       }, [h('code', { style: 'display:block;padding:4px 8px;user-select:all' }, props.id), h('button', { type: 'button', role: 'menuitem', 'aria-label': `${props.idActions.copy} ${props.id}`, onClick: copyId, style: 'display:block;width:100%;padding:6px 8px;text-align:left;background:transparent;color:inherit;border:0;cursor:pointer' }, copyState.value || props.idActions.copy), h('span', { role: 'status', style: 'position:absolute;width:1px;height:1px;overflow:hidden' }, copyState.value)]))]);
     };
@@ -170,7 +174,7 @@ export const DiscordContent = defineComponent({
         if (value.tagName === 'CODE') attrs.style = 'background:rgba(127,127,127,.2);color:inherit;border-radius:4px;padding:2px 4px';
         return h(value.tagName.toLowerCase(), attrs, [...value.childNodes].map(node));
       }
-      return h(props.tag, [...fragment.childNodes].map(node));
+      return h(props.tag, { class: 'mr-discord-content' }, [...fragment.childNodes].map(node));
     };
   },
 });
@@ -188,3 +192,6 @@ export const DiscordReferences = {
     app.component('DiscordContent', DiscordContent);
   },
 };
+
+export const { ChatFeed } = createChatComponents(DiscordContent, useOptions);
+export { useChatConversation } from './chat-conversation.js';

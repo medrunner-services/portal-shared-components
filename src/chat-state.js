@@ -1,0 +1,162 @@
+export const STAFF_AVATAR = 'https://cdn.medrunner.space/theme/red-light/icons/medrunner-icon-fill.svg';
+export const CLIENT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#5865f2"/><circle cx="20" cy="15" r="7" fill="white"/><path d="M6 38a14 14 0 0 1 28 0" fill="white"/></svg>');
+export const messageTime = value => value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value);
+export const compareMessages = (a, b) => messageTime(a.created) - messageTime(b.created) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const localDay = value => { const date = new Date(messageTime(value)); return `${date.getFullYear()}:${date.getMonth()}:${date.getDate()}`; };
+
+/** Deduplicate independent source pages and group only across adjacent message rows. */
+export function conversationRows(items) {
+  const rows = [...new Map(items.map(item => [`${item.kind}:${item.id}`, item])).values()].sort((a, b) => compareMessages(a, b) || a.kind.localeCompare(b.kind));
+  return rows.map((item, index) => {
+    const previous = rows[index - 1];
+    const continuation = item.kind === 'message' && previous?.kind === 'message'
+      && item.senderId === previous.senderId && item.staff === previous.staff
+      && messageTime(item.created) - messageTime(previous.created) < 300_000
+      && localDay(item.created) === localDay(previous.created);
+    return { item, continuation };
+  });
+}
+
+/** Per-account browser state contains positions only, never message text or receipts. */
+export function createUnreadState(accountId, storage, maxConversations = 200) {
+  const key = `medrunner.chat.read.v1:${accountId}`;
+  let entries = new Map();
+  try {
+    const parsed = JSON.parse(storage?.getItem(key) ?? '[]');
+    if (Array.isArray(parsed)) entries = new Map(parsed.filter(entry => Array.isArray(entry) && typeof entry[0] === 'string'
+      && entry[1] && typeof entry[1].id === 'string' && Number.isFinite(entry[1].created)).slice(-maxConversations));
+  } catch { /* Corrupt or unavailable browser storage starts a local baseline. */ }
+  const incoming = messages => messages.filter(item => item.kind === 'message' && !item.local && item.senderId !== accountId).sort(compareMessages);
+  const mergeStored = () => {
+    try {
+      const stored = JSON.parse(storage?.getItem(key) ?? '[]');
+      if (!Array.isArray(stored)) return;
+      for (const entry of stored.slice(-maxConversations)) {
+        if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1]?.id !== 'string' || !Number.isFinite(entry[1]?.created)) continue;
+        if (!entries.has(entry[0]) || compareMessages(entry[1], entries.get(entry[0])) > 0) entries.set(...entry);
+      }
+    } catch { /* Memory state remains usable. */ }
+  };
+  const persist = () => { try { storage?.setItem(key, JSON.stringify([...entries])); } catch { /* Keep memory state. */ } };
+  const set = (conversation, item) => {
+    mergeStored();
+    const previous = entries.get(conversation);
+    const latest = previous && compareMessages(previous, item) > 0 ? previous : { id: item.id, created: messageTime(item.created) };
+    entries.delete(conversation);
+    entries.set(conversation, latest);
+    while (entries.size > maxConversations) entries.delete(entries.keys().next().value);
+    persist();
+  };
+  return {
+    enter(conversation, messages) {
+      const candidates = incoming(messages);
+      mergeStored();
+      if (!entries.has(conversation)) set(conversation, candidates.at(-1) ?? { id: '', created: 0 });
+      return this.unread(conversation, messages)[0]?.id;
+    },
+    unread(conversation, messages) {
+      mergeStored();
+      const watermark = entries.get(conversation);
+      return watermark ? incoming(messages).filter(item => compareMessages(item, watermark) > 0) : [];
+    },
+    reached(conversation, messages, visible, active) {
+      if (!visible || !active) return;
+      const latest = incoming(messages).at(-1);
+      if (latest && (!entries.has(conversation) || compareMessages(latest, entries.get(conversation)) > 0)) set(conversation, latest);
+    },
+  };
+}
+
+/** Fresh explicit composition drives refreshes; restoration never invokes activity(). */
+export function createCompositionController(report, policy, clock = { now: Date.now, setTimeout: (callback, delay) => globalThis.setTimeout(callback, delay), clearTimeout: timer => globalThis.clearTimeout(timer) }) {
+  let lastActivity = -Infinity, lastSent = -Infinity, active = false, timer, generation = 0, disposed = false;
+  const clear = () => { if (timer !== undefined) clock.clearTimeout(timer); timer = undefined; };
+  const send = value => {
+    const version = generation;
+    try { Promise.resolve(report(value)).catch(() => { if (version === generation) { active = false; clear(); } }); }
+    catch { active = false; clear(); }
+  };
+  const stop = () => {
+    generation++; clear();
+    if (active) { active = false; send(false); }
+    lastActivity = lastSent = -Infinity;
+  };
+  const tick = () => {
+    clear();
+    if (disposed || !active) return;
+    const now = clock.now();
+    if (now - lastActivity >= policy.leaseMilliseconds) { stop(); return; }
+    if (now - lastSent >= policy.refreshMilliseconds) { lastSent = now; send(true); }
+    if (active) timer = clock.setTimeout(tick, Math.min(policy.refreshMilliseconds, policy.leaseMilliseconds - (now - lastActivity)));
+  };
+  return {
+    activity(text) {
+      if (disposed) return;
+      if (!text?.trim()) { stop(); return; }
+      lastActivity = clock.now();
+      if (!active) { active = true; lastSent = -Infinity; }
+      tick();
+    },
+    stop,
+    reconnect() { stop(); },
+    dispose() { stop(); disposed = true; },
+  };
+}
+
+/** Preserve a visible row anchor through prepends, expansion, and native element/font resizing. */
+export function createChatScroll(container, content, callbacks = {}) {
+  const view = container.ownerDocument.defaultView;
+  let follow = true, anchor, offset = 0, pending, disposed = false, atTop = false, pinRegion;
+  const rows = () => [...container.querySelectorAll('[data-row-key]')];
+  const capture = () => {
+    follow = container.scrollHeight - container.scrollTop - container.clientHeight < 48;
+    const top = container.getBoundingClientRect().top;
+    const visibleTop = top + (container.querySelector('.mr-chat-pins')?.getBoundingClientRect().height ?? 0);
+    const visible = rows().filter(row => row.getBoundingClientRect().bottom > visibleTop && row.getBoundingClientRect().top < top + container.clientHeight);
+    anchor = visible[0]?.getAttribute('data-row-key');
+    offset = visible[0] ? visible[0].getBoundingClientRect().top - top : 0;
+    callbacks.viewport?.(visible.map(row => row.getAttribute('data-row-key')), follow);
+    const nextTop = container.scrollTop <= 1 && container.scrollHeight > container.clientHeight;
+    if (nextTop && !atTop) callbacks.top?.();
+    atTop = nextTop;
+  };
+  const restore = () => {
+    pending = undefined;
+    if (disposed) return;
+    if (follow) container.scrollTop = container.scrollHeight;
+    else {
+      const row = rows().find(row => row.getAttribute('data-row-key') === anchor);
+      if (row) container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
+    }
+    capture();
+  };
+  const update = () => {
+    const nextPin = container.querySelector('.mr-chat-pins');
+    if (pinRegion !== nextPin) { if (pinRegion) resize?.unobserve(pinRegion); pinRegion = nextPin; if (pinRegion) resize?.observe(pinRegion); }
+    if (pending === undefined) pending = view.requestAnimationFrame(restore);
+  };
+  const mutation = new view.MutationObserver(update);
+  mutation.observe(container, { childList: true, subtree: true, characterData: true });
+  const resize = view.ResizeObserver ? new view.ResizeObserver(update) : null;
+  resize?.observe(content); resize?.observe(container);
+  container.addEventListener('scroll', capture, { passive: true });
+  container.scrollTop = container.scrollHeight;
+  capture();
+  return {
+    update,
+    latest() { follow = true; update(); },
+    jump(id) {
+      const target = rows().find(row => row.getAttribute('data-row-key') === id);
+      if (!target) return false;
+      follow = false;
+      const box = target.getBoundingClientRect();
+      container.scrollTop += box.top - container.getBoundingClientRect().top - (container.clientHeight - (box.bottom - box.top)) / 2;
+      target.focus?.({ preventScroll: true }); capture(); return true;
+    },
+    dispose() {
+      disposed = true; mutation.disconnect(); resize?.disconnect();
+      container.removeEventListener('scroll', capture);
+      if (pending !== undefined) view.cancelAnimationFrame(pending);
+    },
+  };
+}
