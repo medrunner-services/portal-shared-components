@@ -1,3 +1,4 @@
+import { prepareDiscordStyles } from './discord-styles.js';
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { plainText } from './parser.js';
 import { CLIENT_AVATAR, STAFF_AVATAR, compareMessages, conversationRows, createChatScroll } from './chat-state.js';
@@ -72,6 +73,7 @@ export function createChatComponents(Content, useOptions) {
     setup(props, { emit, slots, expose }) {
       const options = useOptions();
       const container = ref(), content = ref(), visible = ref([]), following = ref(true), pinList = ref(false), jump = ref(), expanded = ref({});
+      const ready = ref(false);
       let scroll, jumpTimer;
       const rows = computed(() => conversationRows(props.transcript ? props.items.filter(item => item.kind !== 'notice' && !item.local) : props.items));
       const timestampLabel = value => options.timestamp?.(Math.floor(new Date(value).getTime() / 1000), 'f').label ?? new Date(value).toLocaleString();
@@ -92,6 +94,7 @@ export function createChatComponents(Content, useOptions) {
           import('@skyra/discord-components-core/discord-message.js'),
           import('@skyra/discord-components-core/discord-system-message.js'),
         ]);
+        prepareDiscordStyles(); ready.value = true; await nextTick();
         if (!container.value || !content.value) return;
         scroll = createChatScroll(container.value, content.value, {
           top: () => emit('loadOlder'),
@@ -145,8 +148,8 @@ export function createChatComponents(Content, useOptions) {
           pinList.value && props.morePins ? h('button', { type: 'button', disabled: props.loadingPins, onClick: () => emit('loadPins') }, props.labels.loadMore) : null,
         ]) : null,
         slots.before?.(),
-        h('discord-messages', { ref: content, class: 'mr-discord-component', '.lightTheme': props.lightTheme, '.noBackground': true,
-          style: { display: 'block', border: 'none' } }, rows.value.length ? rows.value.map(renderRow) : h('p', { style: 'text-align:center;padding:1rem' }, props.labels.empty)),
+        ready.value ? h('discord-messages', { ref: content, class: 'mr-discord-component', '.lightTheme': props.lightTheme, '.noBackground': true,
+          style: { display: 'block', border: 'none' } }, rows.value.length ? rows.value.map(renderRow) : h('p', { style: 'text-align:center;padding:1rem' }, props.labels.empty)) : null,
         !props.transcript && !following.value ? h('button', { type: 'button', class: 'mr-chat-latest',
           onClick: () => { scroll?.latest(); emit('latest'); } }, props.labels.latest) : null,
       ]);

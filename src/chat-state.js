@@ -1,3 +1,4 @@
+import { synchronizeDiscordStyles } from './discord-styles.js';
 export const STAFF_AVATAR = 'https://cdn.medrunner.space/theme/red-light/icons/medrunner-icon-fill.svg';
 export const CLIENT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#5865f2"/><circle cx="20" cy="15" r="7" fill="white"/><path d="M6 38a14 14 0 0 1 28 0" fill="white"/></svg>');
 export const messageTime = value => value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value);
@@ -106,6 +107,7 @@ export function createCompositionController(report, policy, clock = { now: Date.
 /** Preserve a visible row anchor through prepends, expansion, and native element/font resizing. */
 export function createChatScroll(container, content, callbacks = {}) {
   const view = container.ownerDocument.defaultView;
+  let owner = container.ownerDocument;
   let follow = true, anchor, offset = 0, pending, pendingView, disposed = false, atTop = false, pinRegion;
   const rows = () => [...container.querySelectorAll('[data-row-key]')];
   const capture = () => {
@@ -131,6 +133,7 @@ export function createChatScroll(container, content, callbacks = {}) {
     capture();
   };
   const update = () => {
+    if (owner !== container.ownerDocument) { owner = container.ownerDocument; synchronizeDiscordStyles(container); }
     const nextPin = container.querySelector('.mr-chat-pins');
     if (pinRegion !== nextPin) { if (pinRegion) resize?.unobserve(pinRegion); pinRegion = nextPin; if (pinRegion) resize?.observe(pinRegion); }
     const currentView = container.ownerDocument.defaultView ?? view;

@@ -163,3 +163,19 @@ test('scroll frames move to the active PiP window and cancel work in the previou
     scroll.dispose(); assert.deepEqual(pipCancelled, [22]);
   } finally { window.requestAnimationFrame = originalFrame; window.cancelAnimationFrame = originalCancel; container.remove(); pip.window.close(); }
 });
+
+test('native Discord elements created in an adopted document use literal local shadow styles', async () => {
+  const { prepareDiscordStyles, synchronizeDiscordStyles } = await import('../src/discord-styles.js');
+  await import('@skyra/discord-components-core/discord-message.js'); prepareDiscordStyles();
+  const pip = new JSDOM('<body></body>', { pretendToBeVisual: true });
+  const message = document.createElement('discord-message'); message.author = 'RSI name';
+  pip.window.document.body.append(pip.window.document.adoptNode(message));
+  await message.updateComplete;
+  synchronizeDiscordStyles(pip.window.document);
+  const styles = message.shadowRoot.querySelector('style[data-mr-discord]');
+  assert.ok(styles); assert.match(styles.textContent, /discord-message/);
+  assert.equal(message.shadowRoot.adoptedStyleSheets.length, 0);
+  const author = message.shadowRoot.querySelector('discord-author-info'); await author.updateComplete;
+  assert.ok(author.shadowRoot.querySelector('style[data-mr-discord]'));
+  message.remove(); pip.window.close();
+});
