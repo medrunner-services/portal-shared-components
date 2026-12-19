@@ -1,6 +1,28 @@
 import { synchronizeDiscordStyles } from './discord-styles.js';
 export const STAFF_AVATAR = 'https://cdn.medrunner.space/theme/red-light/icons/medrunner-icon-fill.svg';
-export const CLIENT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#5865f2"/><circle cx="20" cy="15" r="7" fill="white"/><path d="M6 38a14 14 0 0 1 28 0" fill="white"/></svg>');
+export const CLIENT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#5865f2"/><circle cx="20" cy="15" r="7" fill="white"/><path d="M6 42v-4a14 14 0 0 1 28 0v4Z" fill="white"/></svg>');
+const eventPresentations = {
+  LeadAccepted: { icon: 'join', tone: 'positive' },
+  LeadWithdrew: { icon: 'leave', tone: 'negative' },
+  TeamEmbarked: { icon: 'leave', tone: 'info' },
+  MissionCompleted: { icon: 'upgrade', tone: 'positive' },
+  ResponderJoined: { icon: 'join', tone: 'positive' },
+  ResponderLeft: { icon: 'leave', tone: 'negative' },
+  ResponderRoleChanged: { icon: 'edit', tone: 'info' },
+  TeamAssigned: { icon: 'join', tone: 'positive' },
+  TeamReturning: { icon: 'join', tone: 'info' },
+  TeamClosed: { icon: 'pin', tone: 'muted' },
+};
+export const conversationEventPresentation = name => eventPresentations[name] ?? { icon: 'alert', tone: 'muted' };
+export function chatTimestamp(value, now = Date.now(), locale, absoluteLabel) {
+  const elapsed = now - new Date(value).getTime();
+  if (elapsed >= 0 && elapsed < 3_600_000) {
+    const unit = elapsed < 60_000 ? 'second' : 'minute';
+    const amount = Math.floor(elapsed / (unit === 'second' ? 1000 : 60_000));
+    return new Intl.RelativeTimeFormat(locale, { style: 'narrow', numeric: 'auto' }).format(-amount, unit);
+  }
+  return absoluteLabel ?? new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
+}
 export const messageTime = value => value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value);
 export const compareMessages = (a, b) => messageTime(a.created) - messageTime(b.created) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const localDay = value => { const date = new Date(messageTime(value)); return `${date.getFullYear()}:${date.getMonth()}:${date.getDate()}`; };

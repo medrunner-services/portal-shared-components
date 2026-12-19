@@ -15,7 +15,7 @@ export function safeAvatar(url?: string | null): string | undefined;
 export function defaultAvatar(id: string): string;
 export const DiscordReference: DefineComponent<{kind: string; id: string; guildId?: string; avatar?: boolean; href?: string; highlight?: boolean; navigate?: boolean; hideId?: boolean; idActions?: {copy: string; copied: string; failed: string}; lightTheme?: boolean}>;
 export const DiscordContent: DefineComponent<{text?: string | null; legacy?: boolean; highlightId?: string; highlightName?: string; lightTheme?: boolean; tag?: string}>;
-export const DiscordReferences: { install(app: App, options: { client: MetadataClient; guildId?: string; link(url: string): string; light?(): boolean; labels: {loading(): string; unavailable(): string}; timestamp?(seconds: number, format: string): {label: string; title: string} }): void };
+export const DiscordReferences: { install(app: App, options: { client: MetadataClient; guildId?: string; link(url: string): string; light?(): boolean; locale?(): string; labels: {loading(): string; unavailable(): string}; timestamp?(seconds: number, format: string): {label: string; title: string} }): void };
 declare module 'vue' {
   export interface GlobalComponents {
     DiscordContent: typeof DiscordContent;
@@ -28,3 +28,5 @@ export function mentionsUser(text: string | null | undefined, id: string | null 
 export function roleColor(color: string | null | undefined, light: boolean): string | undefined;
 export function legacyHtmlMentions(message: string | null | undefined, senderId: string | null | undefined, user: {id?: string | null; discordId?: string | null; rsiHandle?: string | null}, substitutions?: Record<string, string>): string;
 export { useChatConversation } from './chat-conversation.js';
+
+export { useChatOutbox } from './chat-outbox.js';

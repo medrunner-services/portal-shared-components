@@ -33,12 +33,25 @@ export function prepareDiscordStyles() {
         const style = this.ownerDocument.createElement('style');
         style.dataset.mrMessage = '';
         style.textContent = `
-          time.discord-message-body-only-indent { flex:0 0 56px; width:56px; box-sizing:border-box; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; margin-left:0; }
+          time.discord-message-body-only-indent { flex:0 0 56px; width:56px; box-sizing:border-box; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; margin-left:0; display:flex; align-items:center; justify-content:center; height:1.44rem; line-height:1.44rem; font-size:11px; overflow:hidden; text-overflow:ellipsis; }
+          :host time.discord-message-timestamp { color:var(--mr-chat-muted,#8e9297); }
           time.discord-message-timestamp-hover::before { content:attr(datetime); visibility:hidden; }
           :host(:hover) time.discord-message-timestamp-hover::before,
           :host([data-selected]) time.discord-message-timestamp-hover::before { visibility:visible; }
           div.discord-message-inner-center { align-items:flex-start; }
           div.discord-message-content { min-width:0; }
+        `;
+        root.prepend(style);
+      }
+      if (name === 'discord-system-message' && !root.querySelector('style[data-mr-event]')) {
+        const style = this.ownerDocument.createElement('style');
+        style.dataset.mrEvent = '';
+        style.textContent = `
+          :host(.mr-chat-event) { padding:0 var(--mr-chat-padding,.75rem)!important; margin:0; }
+          div.discord-message-icon { flex:0 0 40px; min-width:40px; margin-right:16px; }
+          div.discord-message-icon svg { color:var(--mr-event-color); }
+          div.discord-message-icon svg path[fill]:not([fill="none"]) { fill:var(--mr-event-color); }
+          div.discord-message-content { min-width:0; overflow-wrap:anywhere; }
         `;
         root.prepend(style);
       }
