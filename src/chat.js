@@ -1,6 +1,6 @@
 import { prepareDiscordStyles } from './discord-styles.js';
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { plainText } from './parser.js';
+import { mentionsUser, plainText } from './parser.js';
 import { CLIENT_AVATAR, STAFF_AVATAR, compareMessages, conversationRows, createChatScroll } from './chat-state.js';
 
 const pinIcon = () => h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', fill: 'currentColor' },
@@ -65,7 +65,7 @@ export function createChatComponents(Content, useOptions) {
     name: 'ChatFeed',
     props: {
       items: { type: Array, required: true }, pins: { type: Array, default: () => [] }, pinCount: { type: Number, default: 0 },
-      morePins: Boolean, loadingPins: Boolean, lightTheme: Boolean, transcript: Boolean,
+      morePins: Boolean, loadingPins: Boolean, lightTheme: Boolean, transcript: Boolean, contextMode: Boolean,
       labels: { type: Object, required: true }, actions: { type: Function, default: () => [] },
       highlightId: String, highlightName: String, firstUnreadId: String, unreadCount: { type: Number, default: 0 },
     },
@@ -73,7 +73,7 @@ export function createChatComponents(Content, useOptions) {
     setup(props, { emit, slots, expose }) {
       const options = useOptions();
       const container = ref(), content = ref(), visible = ref([]), following = ref(true), pinList = ref(false), jump = ref(), expanded = ref({});
-      const ready = ref(false);
+      const ready = ref(false), selectedRow = ref();
       let scroll, jumpTimer;
       const rows = computed(() => conversationRows(props.transcript ? props.items.filter(item => item.kind !== 'notice' && !item.local) : props.items));
       const timestampLabel = value => options.timestamp?.(Math.floor(new Date(value).getTime() / 1000), 'f').label ?? new Date(value).toLocaleString();
@@ -121,9 +121,10 @@ export function createChatComponents(Content, useOptions) {
           if (item.reply) children.push(source(item));
           children.push(h('discord-message', {
             class: 'mr-discord-component', '.author': item.author, '.avatar': item.staff ? STAFF_AVATAR : CLIENT_AVATAR,
-            '.roleColor': item.staff ? 'var(--mr-staff-name)' : 'var(--mr-client-name)', '.timestamp': timestampLabel(item.created),
+            '.roleColor': item.staff ? 'var(--mr-staff-name)' : 'var(--mr-client-name)', '.timestamp': new Date(item.created).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }),
+            title: timestampLabel(item.created), 'data-selected': selectedRow.value === key ? '' : undefined,
             '.lightTheme': props.lightTheme, '.messageBodyOnly': continuation && !item.reply, '.edited': false,
-            '.highlight': !!item.pinned, '.twentyFour': true,
+            '.highlight': !!((props.highlightId && mentionsUser(item.contents, props.highlightId)) || (props.highlightName && snippets(item.contents).includes('@' + props.highlightName))), '.twentyFour': true,
             style: { opacity: item.local ? '.65' : '1' },
           }, [h(Content, { class: 'mr-chat-body', text: item.deleted ? props.labels.deleted : !expanded.value[item.id] && item.contents.length > 500 ? item.contents.slice(0, 500) + '…' : item.contents,
             legacy: true, lightTheme: props.lightTheme, highlightId: props.highlightId, highlightName: props.highlightName }),
@@ -136,6 +137,8 @@ export function createChatComponents(Content, useOptions) {
         }
         return h('article', { key, 'data-row-key': key, 'data-jump': jump.value === item.id,
           tabindex: item.kind === 'message' ? 0 : undefined,
+          onFocusin: () => { selectedRow.value = key; },
+          onFocusout: event => { if (!event.currentTarget.contains(event.relatedTarget)) selectedRow.value = undefined; },
           class: ['mr-chat-row', item.pinned ? 'mr-chat-pinned' : ''], style: { marginTop: continuation ? '0' : '.75rem' } }, children);
       };
       return () => h('div', { ref: container, class: 'mr-chat', 'data-theme': props.lightTheme ? 'light' : 'dark',
@@ -150,7 +153,7 @@ export function createChatComponents(Content, useOptions) {
         slots.before?.(),
         ready.value ? h('discord-messages', { ref: content, class: 'mr-discord-component', '.lightTheme': props.lightTheme, '.noBackground': true,
           style: { display: 'block', border: 'none' } }, rows.value.length ? rows.value.map(renderRow) : h('p', { style: 'text-align:center;padding:1rem' }, props.labels.empty)) : null,
-        !props.transcript && !following.value ? h('button', { type: 'button', class: 'mr-chat-latest',
+        !props.transcript && (!following.value || props.contextMode) ? h('button', { type: 'button', class: 'mr-chat-latest',
           onClick: () => { scroll?.latest(); emit('latest'); } }, props.labels.latest) : null,
       ]);
     },

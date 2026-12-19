@@ -17,7 +17,7 @@ export interface ChatFeedHandle { jumpTo(id: string): Promise<boolean>; latest()
 export const ChatActions: DefineComponent<{ actions: ChatAction[]; label: string }>;
 export const ChatTypingIndicator: DefineComponent<{ label: string }>;
 export const ChatFeed: DefineComponent<{
-  items: ChatRow[]; pins?: ChatMessageRow[]; pinCount?: number; morePins?: boolean; loadingPins?: boolean;
+  items: ChatRow[]; pins?: ChatMessageRow[]; pinCount?: number; morePins?: boolean; loadingPins?: boolean; contextMode?: boolean;
   lightTheme?: boolean; transcript?: boolean; labels: ChatLabels; actions?: (message: ChatMessageRow) => ChatAction[];
   highlightId?: string; highlightName?: string; firstUnreadId?: string; unreadCount?: number;
 }>;

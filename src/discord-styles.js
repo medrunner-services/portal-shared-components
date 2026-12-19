@@ -29,6 +29,19 @@ export function prepareDiscordStyles() {
         style.textContent = 'svg.discord-mention-icon { width:1em; height:1em; margin-right:.2em; margin-bottom:0; vertical-align:-.15em; }';
         root.prepend(style);
       }
+      if (name === 'discord-message' && !root.querySelector('style[data-mr-message]')) {
+        const style = this.ownerDocument.createElement('style');
+        style.dataset.mrMessage = '';
+        style.textContent = `
+          time.discord-message-body-only-indent { flex:0 0 56px; width:56px; box-sizing:border-box; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; margin-left:0; }
+          time.discord-message-timestamp-hover::before { content:attr(datetime); visibility:hidden; }
+          :host(:hover) time.discord-message-timestamp-hover::before,
+          :host([data-selected]) time.discord-message-timestamp-hover::before { visibility:visible; }
+          div.discord-message-inner-center { align-items:flex-start; }
+          div.discord-message-content { min-width:0; }
+        `;
+        root.prepend(style);
+      }
       this.renderOptions.renderBefore ??= root.firstChild;
       return root;
     };
