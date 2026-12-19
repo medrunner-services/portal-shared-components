@@ -28,7 +28,8 @@ test('message presentation uses fixed identities, reacts to theme and excludes e
   const messages = [...document.querySelectorAll('discord-message')];
   assert.equal(messages[0].author, 'Account name'); assert.equal(messages[0].avatar, CLIENT_AVATAR);
   assert.equal(messages[1].author, 'RSI staff'); assert.equal(messages[1].avatar, STAFF_AVATAR);
-  assert.equal(messages[1].highlight, true);
+  assert.equal(messages[1].highlight, false);
+  assert.ok(messages[1].closest('.mr-chat-pinned'));
   assert.match(document.body.textContent, /Private local notice/);
   assert.equal(messages[0].lightTheme, false);
   state.light = true; await flush(); assert.equal(messages[0].lightTheme, true);
@@ -178,4 +179,19 @@ test('native Discord elements created in an adopted document use literal local s
   const author = message.shadowRoot.querySelector('discord-author-info'); await author.updateComplete;
   assert.ok(author.shadowRoot.querySelector('style[data-mr-discord]'));
   message.remove(); pip.window.close();
+});
+
+test('context navigation uses the in-feed latest button and only real mentions highlight messages', async () => {
+  const app = mount(() => h(ChatFeed, { items: [{ ...row('pin'), pinned: true }, { ...row('mention', 2000), contents: '<@123>' }],
+    contextMode: true, highlightId: '123', labels }));
+  await flush();
+  const messages = [...document.querySelectorAll('discord-message')];
+  assert.equal(messages[0].highlight, false);
+  assert.equal(messages[1].highlight, true);
+  assert.equal(document.querySelectorAll('.mr-chat-latest').length, 1);
+  messages[0].parentElement.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }));
+  await flush();
+  assert.ok(messages[0].hasAttribute('data-selected'));
+  assert.match(messages[0].timestamp, /^\d{2}:\d{2}$/);
+  app.unmount();
 });
