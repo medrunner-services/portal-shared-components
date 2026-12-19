@@ -17,9 +17,18 @@ export function prepareDiscordStyles() {
     prepared.add(constructor);
     const original = constructor.prototype.createRenderRoot;
     constructor.prototype.createRenderRoot = function () {
-      if (this.ownerDocument === document) return original.call(this);
-      const root = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions ?? { mode: 'open' });
-      inlineStyles(this, root);
+      const root = this.ownerDocument === document
+        ? original.call(this)
+        : this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions ?? { mode: 'open' });
+      if (this.ownerDocument !== document) inlineStyles(this, root);
+      // Skyra uses rem-sized icons inside mentions whose text inherits a smaller font.
+      // Keep every icon type on the surrounding text's scale and baseline.
+      if (name === 'discord-mention' && !root.querySelector('style[data-mr-mention]')) {
+        const style = this.ownerDocument.createElement('style');
+        style.dataset.mrMention = '';
+        style.textContent = 'svg.discord-mention-icon { width:1em; height:1em; margin-right:.2em; margin-bottom:0; vertical-align:-.15em; }';
+        root.prepend(style);
+      }
       this.renderOptions.renderBefore ??= root.firstChild;
       return root;
     };
