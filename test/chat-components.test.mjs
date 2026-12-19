@@ -6,7 +6,7 @@ const dom = new JSDOM('<div id="root"></div>', { url: 'https://portal.invalid', 
 for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement', 'Node', 'Document', 'DocumentFragment', 'ShadowRoot', 'customElements', 'CSSStyleSheet', 'Event', 'EventTarget', 'CustomEvent', 'MutationObserver'])
   if (dom.window[name]) globalThis[name] = dom.window[name];
 const { createApp, h, nextTick, reactive } = await import('vue');
-const { ChatActions, ChatFeed, ChatTypingIndicator, DiscordReferences, CLIENT_AVATAR, STAFF_AVATAR, createChatScroll } = await import('../src/index.js');
+const { ChatActions, ChatFeed, ChatTypingIndicator, conversationEventPresentation, chatTimestamp, useChatOutbox, DiscordReferences, CLIENT_AVATAR, STAFF_AVATAR, createChatScroll } = await import('../src/index.js');
 const labels = { more: 'Actions', pinned: 'Pinned', pins: 'Pinned messages', morePins: 'More pins', loadMore: 'Load more', deletedSource: 'Source deleted',
   onlyYou: 'Private local notice', edited: 'Edited locally', dismiss: 'Dismiss', deleted: 'Deleted', unread: 'Unread', latest: 'Latest', empty: 'Empty', readMore: 'Read more' };
 const row = (id, created = 1000) => ({ kind: 'message', id, created, author: 'Account name', senderId: 'other', staff: false, contents: 'Hello' });
@@ -187,11 +187,87 @@ test('context navigation uses the in-feed latest button and only real mentions h
   await flush();
   const messages = [...document.querySelectorAll('discord-message')];
   assert.equal(messages[0].highlight, false);
-  assert.equal(messages[1].highlight, true);
+  assert.equal(messages[1].highlight, false);
+  assert.ok(messages[1].closest('.mr-chat-mentioned'));
   assert.equal(document.querySelectorAll('.mr-chat-latest').length, 1);
   messages[0].parentElement.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }));
   await flush();
   assert.ok(messages[0].hasAttribute('data-selected'));
   assert.match(messages[0].timestamp, /^\d{2}:\d{2}$/);
+  app.unmount();
+});
+
+test('conversation event presentation distinguishes native Discord icons and semantic tones', async () => {
+  const expected = {
+    LeadAccepted: ['join', 'positive'], LeadWithdrew: ['leave', 'negative'],
+    TeamEmbarked: ['leave', 'info'], MissionCompleted: ['upgrade', 'positive'],
+    ResponderJoined: ['join', 'positive'], ResponderLeft: ['leave', 'negative'],
+    ResponderRoleChanged: ['edit', 'info'], TeamAssigned: ['join', 'positive'],
+    TeamReturning: ['join', 'info'], TeamClosed: ['pin', 'muted'],
+  };
+  const items = Object.entries(expected).map(([name, [icon, tone]], index) => {
+    assert.deepEqual(conversationEventPresentation(name), { icon, tone });
+    return { kind: 'system', id: name, created: index * 1000, label: name, ...conversationEventPresentation(name) };
+  });
+  const app = mount(() => h(ChatFeed, { items, labels }));
+  await flush();
+  const elements = [...document.querySelectorAll('discord-system-message')];
+  assert.deepEqual(elements.map(element => [element.type, element.dataset.tone]), Object.values(expected));
+  app.unmount();
+});
+
+test('chat timestamps use relative text only within the past hour', () => {
+  const now = new Date('2026-12-19T12:00:00Z').getTime();
+  assert.equal(chatTimestamp(now, now, 'en'), 'now');
+  assert.equal(chatTimestamp(now - 59 * 60_000, now, 'en', 'Full locale date and time'), '59m ago');
+  assert.equal(chatTimestamp(now - 60 * 60_000, now, 'en', 'Full locale date and time'), 'Full locale date and time');
+  assert.equal(chatTimestamp(now - 30_000, now, 'en'), '30s ago');
+  assert.equal(chatTimestamp(now - 59 * 60_000, now, 'en'), '59m ago');
+  assert.match(chatTimestamp(now - 60 * 60_000, now, 'en'), /^\d{2}:\d{2}$/);
+  assert.match(chatTimestamp(now + 60_000, now, 'en'), /^\d{2}:\d{2}$/);
+});
+
+test('outbox inserts immediately, keeps failed rows and retries one stable record', async () => {
+  let outbox, resolve, reject, attempts = 0;
+  const delivered = [];
+  const send = () => { attempts++; return new Promise((yes, no) => { resolve = yes; reject = no; }); };
+  const app = createApp({ setup() {
+    outbox = useChatOutbox({ scope: () => 'account:room', send, onDelivered: item => delivered.push(item), failure: () => 'Offline' });
+    return () => h(ChatFeed, { items: outbox.messages.value.map(item => ({ ...item, kind: 'message', author: 'Me', staff: false })), labels: { ...labels, sending: 'Sending', retrySend: 'Retry send' }, onAction: (action, item) => outbox.retry(item.id) });
+  } });
+  app.use(DiscordReferences, { client: { load: async () => undefined, peek: () => undefined }, link: url => url, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  app.mount('#root');
+  const request = outbox.send({ contents: 'Keep my draft', senderId: 'me', replyToMessageId: 'source' });
+  assert.equal(outbox.messages.value.length, 1);
+  const id = outbox.messages.value[0].id;
+  await flush();
+  assert.match(document.body.textContent, /Sending/);
+  reject(new Error('Offline')); await request; await flush();
+  assert.equal(outbox.messages.value[0].error, true);
+  assert.equal(outbox.messages.value[0].contents, 'Keep my draft');
+  assert.equal(outbox.messages.value[0].replyToMessageId, 'source');
+  [...document.querySelectorAll('button')].find(button => button.textContent === 'Retry send').click();
+  assert.equal(outbox.messages.value[0].id, id);
+  assert.equal(outbox.messages.value[0].error, false);
+  await outbox.retry(id);
+  assert.equal(attempts, 2);
+  resolve({ id: 'server-id' }); await flush();
+  assert.equal(outbox.messages.value.length, 0);
+  assert.deepEqual(delivered, [{ id: 'server-id' }]);
+  app.unmount();
+});
+test('outbox ignores completion after the account or conversation changes', async () => {
+  const state = reactive({ scope: 'account:room' });
+  let outbox, resolve; const delivered = [];
+  const app = createApp({ setup() {
+    outbox = useChatOutbox({ scope: () => state.scope, send: () => new Promise(yes => { resolve = yes; }), onDelivered: value => delivered.push(value), failure: () => 'Failed' });
+    return () => h('div');
+  } });
+  app.mount('#root');
+  const pending = outbox.send({ contents: 'Private draft' });
+  state.scope = 'other:room';
+  assert.equal(outbox.messages.value.length, 0);
+  resolve({ id: 'old-account-result' }); await pending;
+  assert.deepEqual(delivered, []);
   app.unmount();
 });

@@ -1,3 +1,4 @@
+import type { ChatSystemRow } from './chat.js';
 import type { ChatTimestamp, ChatRow } from './chat.js';
 export const STAFF_AVATAR: string;
 export const CLIENT_AVATAR: string;
@@ -19,3 +20,7 @@ export interface ChatScrollController { update(): void; latest(): void; jump(id:
 export function createChatScroll(container: HTMLElement, content: HTMLElement, callbacks?: {
   top?(): void; viewport?(keys: string[], following: boolean): void;
 }): ChatScrollController;
+
+export function conversationEventPresentation(name: string): Pick<ChatSystemRow, 'icon' | 'tone'>;
+
+export function chatTimestamp(value: ChatTimestamp, now?: number, locale?: string, absoluteLabel?: string): string;
