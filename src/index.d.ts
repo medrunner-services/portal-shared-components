@@ -30,3 +30,6 @@ export function legacyHtmlMentions(message: string | null | undefined, senderId:
 export { useChatConversation } from './chat-conversation.js';
 
 export { useChatOutbox } from './chat-outbox.js';
+export interface HistoryPresenceFilters { aar?: boolean; feedback?: boolean }
+export interface HistoryPresenceLabels { filters: string; aar: string; feedback: string; any: string; present: string; missing: string }
+export const HistoryPresenceFilter: DefineComponent<{ modelValue: HistoryPresenceFilters; labels: HistoryPresenceLabels }>;
