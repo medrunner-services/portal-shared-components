@@ -199,3 +199,4 @@ export const { ChatFeed } = createChatComponents(DiscordContent, useOptions);
 export { useChatConversation } from './chat-conversation.js';
 
 export { useChatOutbox } from './chat-outbox.js';
+export { HistoryPresenceFilter } from './history-presence-filter.js';
