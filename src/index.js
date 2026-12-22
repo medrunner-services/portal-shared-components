@@ -3,7 +3,7 @@ export { createChatWindow, updateMessageReferences } from './chat-window.js';
 import { createChatComponents } from './chat.js';
 export { ChatActions, ChatTypingIndicator } from './chat.js';
 export * from './chat-state.js';
-import { computed, defineComponent, h, inject, onMounted, onBeforeUnmount, nextTick, Teleport, ref, watch } from 'vue';
+import { computed, defineComponent, h, inject, onMounted, onBeforeUnmount, nextTick, Teleport, ref, unref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
 export * from './parser.js';
@@ -17,7 +17,7 @@ export function createMetadataClient(resolve, guildId, options = {}) {
   const entries = new Map(), pending = new Map();
   const revision = ref(0);
   let scheduled = false, flushing = false;
-  const normalize = reference => ({ ...reference, guildId: reference.guildId ?? guildId });
+  const normalize = reference => ({ ...reference, guildId: reference.guildId ?? unref(guildId) });
   const peek = reference => {
     revision.value;
     const key = referenceKey(normalize(reference));
@@ -70,7 +70,7 @@ function useOptions() {
   return options;
 }
 function destination(reference, options) {
-  const guild = reference.guildId ?? options.guildId;
+  const guild = reference.guildId;
   const url = reference.kind === 'user' ? `https://discord.com/users/${reference.id}` : reference.kind === 'channel' && guild ? `https://discord.com/channels/${guild}/${reference.id}` : undefined;
   return url ? options.link(url) : undefined;
 }
@@ -107,7 +107,7 @@ export const DiscordReference = defineComponent({
     }
     const nativeReady = ref(false);
     const failed = ref(0);
-    const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? options.guildId }));
+    const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? unref(options.guildId) }));
     let mounted = false, generation = 0;
     const resolving = ref(true);
     function load(value) {
