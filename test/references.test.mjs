@@ -6,7 +6,7 @@ const dom = new JSDOM('<div id="root"></div>', { url: 'https://portal.invalid' }
 for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement', 'Node', 'Document', 'DocumentFragment', 'customElements', 'CSSStyleSheet', 'Event', 'EventTarget', 'CustomEvent']) {
   if (dom.window[name]) globalThis[name] = dom.window[name];
 }
-const { createApp, h, nextTick } = await import('vue');
+const { createApp, h, nextTick, ref } = await import('vue');
 const { createMetadataClient, DiscordReferences, DiscordReference, DiscordContent } = await import('../src/index.js');
 
 test('native syntax, legacy opt-in, code, escaping and link destinations', () => {
@@ -71,6 +71,44 @@ test('one mount turn aggregates references across content and explicit component
   assert.equal(batches.length,1); assert.equal(batches[0].length,3); assert.ok(!root.textContent.includes('Loading'));
   app.unmount(); app=mount(); await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(batches.length,1);app.unmount();root.remove();
+});
+
+test('mounted channel references use the guild as soon as it becomes available', async () => {
+  const guildId = ref();
+  const channel = { kind: 'channel', id: '123' };
+  const explicitChannel = { kind: 'channel', id: '234', guildId: '789' };
+  const client = createMetadataClient(async references => references.map(reference => ({
+    reference, status: 'resolved', name: reference.guildId ? 'Voice channel' : 'Channel',
+  })), guildId);
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createApp({ render: () => h('div', [
+    h('p', 'Portal is mounted'),
+    h(DiscordContent, { text: '<#123>' }),
+    h(DiscordReference, explicitChannel),
+  ]) });
+  app.use(DiscordReferences, { client, guildId, link: url => url, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  app.mount(root);
+  try {
+    await customElements.whenDefined('discord-mention');
+    await Promise.all([client.load(channel), client.load(explicitChannel)]);
+    await nextTick();
+    assert.ok(root.textContent.includes('Portal is mounted'));
+    assert.equal(root.querySelector('.mr-discord-content a'), null);
+    const explicitLink = root.querySelector('a[href="https://discord.com/channels/789/234"]');
+    assert.ok(explicitLink);
+
+    guildId.value = '456';
+    await nextTick();
+    await client.load(channel);
+    await nextTick();
+    assert.equal(root.querySelector('.mr-discord-content a')?.href, 'https://discord.com/channels/456/123');
+    assert.equal(client.peek(channel)?.name, 'Voice channel');
+    assert.equal(root.querySelector('a[href="https://discord.com/channels/789/234"]'), explicitLink);
+  } finally {
+    app.unmount();
+    root.remove();
+  }
 });
 
 test('frontend cache preserves stale success, retries transient failures and bounds retention and size', async () => {

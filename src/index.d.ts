@@ -1,12 +1,12 @@
 export { createChatWindow, updateMessageReferences } from './chat-window.js';
-import type { App, DefineComponent } from 'vue';
+import type { App, DefineComponent, MaybeRef } from 'vue';
 export * from './chat.js';
 export * from './chat-state.js';
 export interface EntityReference { kind: string; id: string; guildId?: string | null }
 export interface EntityResult { reference: EntityReference; status: string; name?: string | null; avatarUrl?: string | null; color?: string | null; channelType?: number | null }
 export interface MetadataClient { peek(reference: EntityReference): EntityResult | undefined; load(reference: EntityReference): Promise<EntityResult | undefined> }
 export interface MetadataCacheOptions { freshMs?: number; retentionMs?: number; missingMs?: number; retryMs?: number; maxEntries?: number; now?: () => number }
-export function createMetadataClient(resolve: (references: EntityReference[]) => Promise<EntityResult[]>, guildId?: string, options?: MetadataCacheOptions): MetadataClient;
+export function createMetadataClient(resolve: (references: EntityReference[]) => Promise<EntityResult[]>, guildId?: MaybeRef<string | undefined>, options?: MetadataCacheOptions): MetadataClient;
 export function referenceKey(reference: EntityReference): string;
 export function parseContent(text?: string | null, options?: { legacy?: boolean; timestamp?: (seconds: number, format: string) => { label: string; title: string } }): { html: string; references: EntityReference[] };
 export function plainText(text: string | null | undefined, lookup: MetadataClient['peek'], substitutions?: Record<string, string>, options?: object): string;
@@ -15,7 +15,7 @@ export function safeAvatar(url?: string | null): string | undefined;
 export function defaultAvatar(id: string): string;
 export const DiscordReference: DefineComponent<{kind: string; id: string; guildId?: string; avatar?: boolean; href?: string; highlight?: boolean; navigate?: boolean; hideId?: boolean; idActions?: {copy: string; copied: string; failed: string}; lightTheme?: boolean}>;
 export const DiscordContent: DefineComponent<{text?: string | null; legacy?: boolean; highlightId?: string; highlightName?: string; lightTheme?: boolean; tag?: string}>;
-export const DiscordReferences: { install(app: App, options: { client: MetadataClient; guildId?: string; link(url: string): string; light?(): boolean; locale?(): string; labels: {loading(): string; unavailable(): string}; timestamp?(seconds: number, format: string): {label: string; title: string} }): void };
+export const DiscordReferences: { install(app: App, options: { client: MetadataClient; guildId?: MaybeRef<string | undefined>; link(url: string): string; light?(): boolean; locale?(): string; labels: {loading(): string; unavailable(): string}; timestamp?(seconds: number, format: string): {label: string; title: string} }): void };
 declare module 'vue' {
   export interface GlobalComponents {
     DiscordContent: typeof DiscordContent;
