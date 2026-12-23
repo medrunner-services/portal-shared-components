@@ -1,5 +1,5 @@
 import { createApp, h, nextTick, reactive, ref } from 'vue';
-import { ChatFeed, DiscordReferences } from '../src/index.js';
+import { ChatFeed, DiscordReferences, useChatConversation } from '../src/index.js';
 import '../src/styles.css';
 
 const labels = { more: 'Actions', pinned: 'Pinned', pins: 'Pinned messages', morePins: 'Show all pins', loadMore: 'Load more',
@@ -112,6 +112,39 @@ const tests = [
       feed.value.latest(); await settle(); close(gap(), 0, 'latest in secondary document');
       parent.insertBefore(fixture, sibling); movedContainer = undefined; await settle(); close(gap(), 0, 'return to original document');
     } finally { parent.insertBefore(fixture, sibling); movedContainer = undefined; frame.remove(); }
+  }],
+  ['event refresh and visibility changes keep existing nodes and the history position intact', async () => {
+    const host = document.createElement('div'); host.style.cssText = 'height:320px;width:640px;overflow:hidden'; document.body.append(host);
+    const scope = reactive({ id: 'mission', accountId: 'viewer', accessKey: 0, active: false, refreshRevision: 0 });
+    const initial = { id: 'event', created: 0, kind: 'system', label: 'Existing event' };
+    let conversation, refreshing = false, finish;
+    const handle = ref();
+    const session = { register() {}, subscribe() {}, async start() {}, async dispose() {} };
+    const testApp = createApp({ setup() {
+      conversation = useChatConversation({ scope: () => ({ ...scope }), onError: error => { throw error; }, transport: () => session,
+        events: async () => refreshing ? new Promise(resolve => { finish = resolve; }) : { data: [initial] },
+        pins: async () => ({ data: [] }), context: async () => ({ data: [] }) });
+      return () => h(ChatFeed, { ref: handle, labels, items: [...conversation.events.value, ...Array.from({ length: 30 }, (_, index) => message(index + 10))] });
+    } });
+    testApp.use(DiscordReferences, { client: { load: async () => undefined, peek: () => undefined }, link: url => url,
+      labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+    testApp.mount(host);
+    try {
+      await settle(); handle.value.latest(); await settle();
+      const feed = host.querySelector('.mr-chat');
+      feed.scrollTop -= 150; feed.dispatchEvent(new Event('scroll')); await settle();
+      const before = feed.scrollTop, height = feed.scrollHeight;
+      const existing = host.querySelector('[data-row-key="system:event"]');
+      refreshing = true; const pending = conversation.refresh();
+      scope.active = true; scope.refreshRevision++; await settle();
+      check(host.querySelector('[data-row-key="system:event"]') === existing, 'event node replaced while refreshing');
+      close(feed.scrollTop, before, 'history position during refresh'); close(feed.scrollHeight, height, 'height during refresh');
+      finish({ data: [initial, { id: 'new-event', created: 1000, kind: 'system', label: 'New event' }] });
+      await pending; await settle();
+      check(host.querySelector('[data-row-key="system:event"]') === existing, 'event node replaced after refreshing');
+      check(host.querySelector('[data-row-key="system:new-event"]'), 'new event missing');
+      close(feed.scrollTop - before, feed.scrollHeight - height, 'new event preserves reading position');
+    } finally { testApp.unmount(); host.remove(); }
   }],
   ['fractional upward scrolling stays put across timestamp updates', async () => {
     await reset(); await scrollTo(container().scrollTop - 2.5); const before = container().scrollTop;
