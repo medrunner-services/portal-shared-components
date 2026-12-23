@@ -2,6 +2,7 @@ import { prepareDiscordStyles } from './discord-styles.js';
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { mentionsUser, plainText } from './parser.js';
 import { CLIENT_AVATAR, STAFF_AVATAR, chatTimestamp, compareMessages, conversationRows, createChatScroll } from './chat-state.js';
+import { useRelativeClock } from './relative-time.js';
 
 const pinIcon = () => h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', fill: 'currentColor' },
   [h('path', { d: 'M16 9V4l1-1V2H7v1l1 1v5l-3 3v2h6v7l1 1 1-1v-7h6v-2z' })]);
@@ -77,8 +78,8 @@ export function createChatComponents(Content, useOptions) {
       const options = useOptions();
       const container = ref(), content = ref(), visible = ref([]), following = ref(true), pinList = ref(false), jump = ref(), expanded = ref({});
       const ready = ref(false), selectedRow = ref();
-      let scroll, jumpTimer, clockTimer;
-      const now = ref(Date.now());
+      let scroll, jumpTimer;
+      const now = useRelativeClock();
       const rows = computed(() => conversationRows(props.transcript ? props.items.filter(item => item.kind !== 'notice' && !item.local) : props.items));
       const timestampLabel = value => options.timestamp?.(Math.floor(new Date(value).getTime() / 1000), 'f').label ?? new Date(value).toLocaleString(options.locale?.());
       const snippets = text => plainText(text, options.client.peek).replace(/\s+/g, ' ');
@@ -93,7 +94,6 @@ export function createChatComponents(Content, useOptions) {
       const jumpTo = async id => { await nextTick(); const found = scroll?.jump(`message:${id}`) ?? false; if (found) markJump(id); return found; };
       expose({ jumpTo, latest: () => scroll?.latest() });
       onMounted(async () => {
-        clockTimer = setInterval(() => { now.value = Date.now(); }, 15_000);
         await Promise.all([
           import('@skyra/discord-components-core/discord-messages.js'),
           import('@skyra/discord-components-core/discord-message.js'),
@@ -106,7 +106,7 @@ export function createChatComponents(Content, useOptions) {
           viewport: (keys, bottom) => { visible.value = keys; following.value = bottom; emit('viewport', keys, bottom); },
         });
       });
-      onBeforeUnmount(() => { scroll?.dispose(); clearTimeout(jumpTimer); clearInterval(clockTimer); });
+      onBeforeUnmount(() => { scroll?.dispose(); clearTimeout(jumpTimer); });
       const source = item => h('button', { type: 'button', class: 'mr-chat-reply', disabled: item.reply.deleted,
         onClick: () => emit('jump', item.reply.id) }, [replyIcon(), item.reply.deleted ? props.labels.deletedSource : `${item.reply.author ?? ''}: ${snippets(item.reply.contents)}`]);
       const renderRow = ({ item, continuation }) => {

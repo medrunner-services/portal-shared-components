@@ -6,17 +6,64 @@ const dom = new JSDOM('<div id="root"></div>', { url: 'https://portal.invalid', 
 for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement', 'Node', 'Document', 'DocumentFragment', 'ShadowRoot', 'customElements', 'CSSStyleSheet', 'Event', 'EventTarget', 'CustomEvent', 'MutationObserver'])
   if (dom.window[name]) globalThis[name] = dom.window[name];
 const { createApp, h, nextTick, reactive } = await import('vue');
-const { ChatActions, ChatFeed, ChatTypingIndicator, conversationEventPresentation, chatTimestamp, useChatOutbox, DiscordReferences, CLIENT_AVATAR, STAFF_AVATAR, createChatScroll } = await import('../src/index.js');
+const { ChatActions, ChatFeed, ChatTypingIndicator, conversationEventPresentation, chatTimestamp, useChatOutbox, DiscordContent, DiscordReferences, CLIENT_AVATAR, STAFF_AVATAR, createChatScroll } = await import('../src/index.js');
 const labels = { more: 'Actions', pinned: 'Pinned', pins: 'Pinned messages', morePins: 'More pins', loadMore: 'Load more', deletedSource: 'Source deleted',
   onlyYou: 'Private local notice', edited: 'Edited locally', dismiss: 'Dismiss', deleted: 'Deleted', unread: 'Unread', latest: 'Latest', empty: 'Empty', readMore: 'Read more' };
 const row = (id, created = 1000) => ({ kind: 'message', id, created, author: 'Account name', senderId: 'other', staff: false, contents: 'Hello' });
 const flush = async () => { await nextTick(); await new Promise(resolve => setTimeout(resolve, 30)); await nextTick(); };
-function mount(render) {
+function mount(render, options = {}) {
   const app = createApp({ render });
   app.use(DiscordReferences, { client: { load: async () => undefined, peek: () => undefined }, link: url => url,
-    labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+    labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' }, ...options });
   app.mount('#root'); return app;
 }
+test('relative timestamps and chat headers tick every second from one clock and release it on unmount', async (t) => {
+  const created = Date.parse('2026-12-13T10:00:00Z');
+  let now = created + 1000, tick, intervals = 0, cleared = 0;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'setInterval', (callback, delay) => {
+    assert.equal(delay, 1000);
+    tick = callback;
+    intervals++;
+    return 123;
+  });
+  t.mock.method(globalThis, 'clearInterval', timer => { assert.equal(timer, 123); cleared++; });
+  const state = reactive({ text: `<t:${created / 1000}:R>`, feed: true, locale: 'en-US' });
+  const app = mount(() => h('div', [h(DiscordContent, { text: state.text }),
+    state.feed ? h(ChatFeed, { items: [row('recent', created)], labels }) : null]), { locale: () => state.locale });
+  try {
+    await customElements.whenDefined('discord-message');
+    await flush();
+    const body = () => document.querySelector('.mr-discord-content').textContent.trim();
+    const header = () => document.querySelector('discord-message').timestamp;
+    assert.equal(body(), '1 second ago');
+    assert.equal(document.querySelector('.mr-discord-content span').title, new Date(created).toISOString());
+    assert.equal(header(), chatTimestamp(created, now));
+    assert.equal(intervals, 1);
+    for (const [elapsed, label] of [[2000, '2 seconds ago'], [59000, '59 seconds ago'], [60000, '1 minute ago'], [120000, '2 minutes ago']]) {
+      now = created + elapsed; tick(); await nextTick();
+      assert.equal(body(), label);
+      assert.equal(header(), chatTimestamp(created, now));
+    }
+    now = created + 180000;
+    document.dispatchEvent(new Event('visibilitychange')); await nextTick();
+    assert.equal(body(), '3 minutes ago');
+    state.locale = 'de-DE'; await nextTick();
+    assert.equal(body(), 'vor 3 Minuten');
+    state.locale = 'en-US';
+    state.text = `<t:${(now + 60000) / 1000}:R>`; await nextTick();
+    assert.equal(body(), 'in 1 minute');
+    state.feed = false; await nextTick();
+    assert.equal(cleared, 0);
+    state.text = '`<t:123:R>`'; await nextTick();
+    assert.equal(body(), '<t:123:R>');
+    assert.equal(cleared, 1);
+    state.text = '<t:123:f>'; await nextTick();
+    assert.equal(intervals, 1);
+  } finally { app.unmount(); }
+  assert.equal(cleared, 1);
+});
+
 test('message presentation uses fixed identities, reacts to theme and excludes ephemeral state from transcripts', async () => {
   const state = reactive({ light: false, transcript: false });
   const items = [row('client'), { ...row('staff', 2000), staff: true, author: 'RSI staff', pinned: true },
