@@ -6,17 +6,64 @@ const dom = new JSDOM('<div id="root"></div>', { url: 'https://portal.invalid', 
 for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement', 'Node', 'Document', 'DocumentFragment', 'ShadowRoot', 'customElements', 'CSSStyleSheet', 'Event', 'EventTarget', 'CustomEvent', 'MutationObserver'])
   if (dom.window[name]) globalThis[name] = dom.window[name];
 const { createApp, h, nextTick, reactive } = await import('vue');
-const { ChatActions, ChatFeed, ChatTypingIndicator, conversationEventPresentation, chatTimestamp, useChatOutbox, DiscordReferences, CLIENT_AVATAR, STAFF_AVATAR, createChatScroll } = await import('../src/index.js');
+const { ChatActions, ChatFeed, ChatTypingIndicator, conversationEventPresentation, chatTimestamp, useChatOutbox, DiscordContent, DiscordReferences, CLIENT_AVATAR, STAFF_AVATAR, createChatScroll } = await import('../src/index.js');
 const labels = { more: 'Actions', pinned: 'Pinned', pins: 'Pinned messages', morePins: 'More pins', loadMore: 'Load more', deletedSource: 'Source deleted',
   onlyYou: 'Private local notice', edited: 'Edited locally', dismiss: 'Dismiss', deleted: 'Deleted', unread: 'Unread', latest: 'Latest', empty: 'Empty', readMore: 'Read more' };
 const row = (id, created = 1000) => ({ kind: 'message', id, created, author: 'Account name', senderId: 'other', staff: false, contents: 'Hello' });
 const flush = async () => { await nextTick(); await new Promise(resolve => setTimeout(resolve, 30)); await nextTick(); };
-function mount(render) {
+function mount(render, options = {}) {
   const app = createApp({ render });
   app.use(DiscordReferences, { client: { load: async () => undefined, peek: () => undefined }, link: url => url,
-    labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+    labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' }, ...options });
   app.mount('#root'); return app;
 }
+test('relative timestamps and chat headers tick every second from one clock and release it on unmount', async (t) => {
+  const created = Date.parse('2026-12-13T10:00:00Z');
+  let now = created + 1000, tick, intervals = 0, cleared = 0;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'setInterval', (callback, delay) => {
+    assert.equal(delay, 1000);
+    tick = callback;
+    intervals++;
+    return 123;
+  });
+  t.mock.method(globalThis, 'clearInterval', timer => { assert.equal(timer, 123); cleared++; });
+  const state = reactive({ text: `<t:${created / 1000}:R>`, feed: true, locale: 'en-US' });
+  const app = mount(() => h('div', [h(DiscordContent, { text: state.text }),
+    state.feed ? h(ChatFeed, { items: [row('recent', created)], labels }) : null]), { locale: () => state.locale });
+  try {
+    await customElements.whenDefined('discord-message');
+    await flush();
+    const body = () => document.querySelector('.mr-discord-content').textContent.trim();
+    const header = () => document.querySelector('discord-message').timestamp;
+    assert.equal(body(), '1 second ago');
+    assert.equal(document.querySelector('.mr-discord-content span').title, new Date(created).toISOString());
+    assert.equal(header(), chatTimestamp(created, now));
+    assert.equal(intervals, 1);
+    for (const [elapsed, label] of [[2000, '2 seconds ago'], [59000, '59 seconds ago'], [60000, '1 minute ago'], [120000, '2 minutes ago']]) {
+      now = created + elapsed; tick(); await nextTick();
+      assert.equal(body(), label);
+      assert.equal(header(), chatTimestamp(created, now));
+    }
+    now = created + 180000;
+    document.dispatchEvent(new Event('visibilitychange')); await nextTick();
+    assert.equal(body(), '3 minutes ago');
+    state.locale = 'de-DE'; await nextTick();
+    assert.equal(body(), 'vor 3 Minuten');
+    state.locale = 'en-US';
+    state.text = `<t:${(now + 60000) / 1000}:R>`; await nextTick();
+    assert.equal(body(), 'in 1 minute');
+    state.feed = false; await nextTick();
+    assert.equal(cleared, 0);
+    state.text = '`<t:123:R>`'; await nextTick();
+    assert.equal(body(), '<t:123:R>');
+    assert.equal(cleared, 1);
+    state.text = '<t:123:f>'; await nextTick();
+    assert.equal(intervals, 1);
+  } finally { app.unmount(); }
+  assert.equal(cleared, 1);
+});
+
 test('message presentation uses fixed identities, reacts to theme and excludes ephemeral state from transcripts', async () => {
   const state = reactive({ light: false, transcript: false });
   const items = [row('client'), { ...row('staff', 2000), staff: true, author: 'RSI staff', pinned: true },
@@ -126,13 +173,43 @@ test('scroll anchoring preserves a middle row through prepend/expansion and disp
   }
   const scroll = createChatScroll(container, content);
   assert.equal(top, 600);
+  container.scrollTop = 590; container.dispatchEvent(new Event('scroll'));
+  content.lastElementChild.textContent = 'Updated timestamp';
+  await flush(); assert.equal(top, 590, 'a content update must not pull the reader back to the bottom');
   container.scrollTop = 250; container.dispatchEvent(new Event('scroll'));
   height += 100; shift += 100; content.prepend(document.createElement('p'));
   await flush(); assert.equal(top, 350);
   height += 50; shift += 50; scroll.update(); await flush(); assert.equal(top, 400);
+  container.scrollTop = height - 200; container.dispatchEvent(new Event('scroll'));
+  height += 20; scroll.update(); await flush();
+  assert.equal(top, height - 200, 'manually reaching the bottom resumes following new content');
   scroll.latest(); await flush(); assert.equal(top, height - 200);
   scroll.dispose(); const before = top; height += 100; content.append(document.createElement('p')); await flush(); assert.equal(top, before);
   container.remove();
+});
+
+test('removing the first visible row preserves the next surviving visible row', async () => {
+  const container = document.createElement('div'), content = document.createElement('div'); container.append(content); document.body.append(container);
+  let top = 0;
+  Object.defineProperties(container, { clientHeight: { get: () => 200 }, scrollHeight: { get: () => content.children.length * 100 },
+    scrollTop: { get: () => top, set: value => { top = Math.max(0, Math.min(container.scrollHeight - 200, value)); } } });
+  container.getBoundingClientRect = () => ({ top: 0, bottom: 200 });
+  for (let index = 0; index < 8; index++) {
+    const element = document.createElement('article'); element.dataset.rowKey = `message:${index}`;
+    element.getBoundingClientRect = () => {
+      const position = [...content.children].indexOf(element) * 100 - top;
+      return { top: position, bottom: position + 100 };
+    };
+    content.append(element);
+  }
+  const scroll = createChatScroll(container, content);
+  try {
+    container.scrollTop = 250; container.dispatchEvent(new Event('scroll'));
+    const next = content.children[3];
+    content.children[2].remove(); await flush();
+    assert.equal(next.getBoundingClientRect().top, 50);
+    assert.equal(top, 150);
+  } finally { scroll.dispose(); container.remove(); }
 });
 
 test('message actions rebind outside-click dismissal after a PiP document adoption', async () => {
@@ -159,8 +236,11 @@ test('scroll frames move to the active PiP window and cancel work in the previou
   pip.window.cancelAnimationFrame = id => pipCancelled.push(id);
   try {
     const scroll = createChatScroll(container, content); scroll.update();
-    pip.window.document.body.append(pip.window.document.adoptNode(container)); scroll.update();
+    pip.window.document.body.append(pip.window.document.adoptNode(container));
+    container.scrollTop = 0; container.dispatchEvent(new Event('scroll')); scroll.update();
     assert.deepEqual(openerCancelled, [11]); assert.equal(scheduled.length, 1);
+    scheduled[0](); assert.equal(container.scrollTop, 300, 'document adoption must preserve follow mode despite resetting scrollTop');
+    scroll.update();
     scroll.dispose(); assert.deepEqual(pipCancelled, [22]);
   } finally { window.requestAnimationFrame = originalFrame; window.cancelAnimationFrame = originalCancel; container.remove(); pip.window.close(); }
 });
