@@ -130,15 +130,14 @@ export function createCompositionController(report, policy, clock = { now: Date.
 export function createChatScroll(container, content, callbacks = {}) {
   const view = container.ownerDocument.defaultView;
   let owner = container.ownerDocument;
-  let follow = true, anchor, offset = 0, pending, pendingView, disposed = false, atTop = false, pinRegion;
+  let follow = true, anchors = [], pending, pendingView, disposed = false, atTop = false, pinRegion, relocating = false;
   const rows = () => [...container.querySelectorAll('[data-row-key]')];
   const capture = () => {
-    follow = container.scrollHeight - container.scrollTop - container.clientHeight < 48;
+    follow = container.scrollHeight - container.scrollTop - container.clientHeight <= 1;
     const top = container.getBoundingClientRect().top;
     const visibleTop = top + (container.querySelector('.mr-chat-pins')?.getBoundingClientRect().height ?? 0);
     const visible = rows().filter(row => row.getBoundingClientRect().bottom > visibleTop && row.getBoundingClientRect().top < top + container.clientHeight);
-    anchor = visible[0]?.getAttribute('data-row-key');
-    offset = visible[0] ? visible[0].getBoundingClientRect().top - top : 0;
+    anchors = visible.map(row => ({ id: row.getAttribute('data-row-key'), offset: row.getBoundingClientRect().top - top }));
     callbacks.viewport?.(visible.map(row => row.getAttribute('data-row-key')), follow);
     const nextTop = container.scrollTop <= 1 && container.scrollHeight > container.clientHeight;
     if (nextTop && !atTop) callbacks.top?.();
@@ -149,24 +148,40 @@ export function createChatScroll(container, content, callbacks = {}) {
     if (disposed) return;
     if (follow) container.scrollTop = container.scrollHeight;
     else {
-      const row = rows().find(row => row.getAttribute('data-row-key') === anchor);
-      if (row) container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - offset;
+      const currentRows = new Map(rows().map(row => [row.getAttribute('data-row-key'), row]));
+      const anchor = anchors.find(anchor => currentRows.has(anchor.id));
+      if (anchor) container.scrollTop += currentRows.get(anchor.id).getBoundingClientRect().top - container.getBoundingClientRect().top - anchor.offset;
     }
+    relocating = false;
     capture();
   };
   const update = () => {
-    if (owner !== container.ownerDocument) { owner = container.ownerDocument; synchronizeDiscordStyles(container); }
+    if (owner !== container.ownerDocument) {
+      owner = container.ownerDocument; relocating = true; observe(); synchronizeDiscordStyles(container);
+    }
     const nextPin = container.querySelector('.mr-chat-pins');
     if (pinRegion !== nextPin) { if (pinRegion) resize?.unobserve(pinRegion); pinRegion = nextPin; if (pinRegion) resize?.observe(pinRegion); }
     const currentView = container.ownerDocument.defaultView ?? view;
     if (pending !== undefined && pendingView !== currentView) { pendingView.cancelAnimationFrame(pending); pending = undefined; }
     if (pending === undefined) { pendingView = currentView; pending = currentView.requestAnimationFrame(restore); }
   };
-  const mutation = new view.MutationObserver(update);
-  mutation.observe(container, { childList: true, subtree: true, characterData: true });
+  const mutation = new view.MutationObserver(records => {
+    if (owner !== container.ownerDocument || records.some(record => container.contains(record.target))) update();
+  });
+  // Moving an ancestor does not mutate the feed itself. Detect document adoption there too.
+  const observe = () => {
+    mutation.disconnect();
+    mutation.observe(container, { childList: true, subtree: true, characterData: true });
+    mutation.observe(owner, { childList: true, subtree: true });
+  };
+  observe();
   const resize = view.ResizeObserver ? new view.ResizeObserver(update) : null;
   resize?.observe(content); resize?.observe(container);
-  container.addEventListener('scroll', capture, { passive: true });
+  const onScroll = () => {
+    if (owner !== container.ownerDocument) { update(); return; }
+    if (!relocating) capture();
+  };
+  container.addEventListener('scroll', onScroll, { passive: true });
   container.scrollTop = container.scrollHeight;
   capture();
   return {
@@ -182,7 +197,7 @@ export function createChatScroll(container, content, callbacks = {}) {
     },
     dispose() {
       disposed = true; mutation.disconnect(); resize?.disconnect();
-      container.removeEventListener('scroll', capture);
+      container.removeEventListener('scroll', onScroll);
       if (pending !== undefined) pendingView.cancelAnimationFrame(pending);
     },
   };

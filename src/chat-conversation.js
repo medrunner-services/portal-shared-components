@@ -96,7 +96,7 @@ export function useChatConversation(options) {
     catch (error) { if (current === generation) fail(error); }
     finally { if (current === generation) { const next = new Set(pending.value); next.delete(message.id); pending.value = next; } }
   }
-  watch(() => [scope().id, scope().accountId, scope().accessKey, scope().transcript], () => {
+  watch([() => scope().id, () => scope().accountId, () => scope().accessKey, () => scope().transcript], () => {
     clear(); if (scope().id) { void refresh(); void connect(); }
   }, { immediate: true, flush: 'sync' });
   watch(() => scope().active, () => { stop(); void connect(); });

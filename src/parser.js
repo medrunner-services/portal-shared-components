@@ -38,7 +38,7 @@ export function parseContent(text, options = {}) {
     const date = new Date(seconds * 1000);
     if (!Number.isFinite(date.getTime())) return '';
     const display = options.timestamp?.(seconds, format) ?? { label: date.toLocaleString(), title: date.toISOString() };
-    return `<span class="cursor-help underline decoration-dotted" title="${md.utils.escapeHtml(display.title)}">${md.utils.escapeHtml(display.label)}</span>`;
+    return `<span${format === 'R' ? ` data-discord-timestamp="${seconds}"` : ''} class="cursor-help underline decoration-dotted" title="${md.utils.escapeHtml(display.title)}">${md.utils.escapeHtml(display.label)}</span>`;
   };
   const originalLink = md.renderer.rules.link_open ?? ((tokens, index, config, env, self) => self.renderToken(tokens, index, config));
   md.renderer.rules.link_open = (tokens, index, config, env, self) => {

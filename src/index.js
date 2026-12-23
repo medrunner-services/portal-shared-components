@@ -5,6 +5,7 @@ export { ChatActions, ChatTypingIndicator } from './chat.js';
 export * from './chat-state.js';
 import { computed, defineComponent, h, inject, onMounted, onBeforeUnmount, nextTick, Teleport, ref, unref, watch } from 'vue';
 import DOMPurify from 'dompurify';
+import { relativeTime, useRelativeClock } from './relative-time.js';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor } from './parser.js';
 export * from './parser.js';
 const context = Symbol('Discord references');
@@ -151,6 +152,16 @@ export const DiscordReference = defineComponent({
   },
 });
 
+const RelativeTimestamp = defineComponent({
+  props: { seconds: { type: Number, required: true }, title: String },
+  setup(props) {
+    const options = useOptions();
+    const now = useRelativeClock();
+    return () => h('span', { class: 'cursor-help underline decoration-dotted', title: props.title },
+      relativeTime(props.seconds, now.value, options.locale?.()));
+  },
+});
+
 export const DiscordContent = defineComponent({
   name: 'DiscordContent',
   props: { text: String, legacy: Boolean, highlightId: String, highlightName: String, lightTheme: { type: Boolean, default: undefined }, tag: { type: String, default: 'div' } },
@@ -166,6 +177,8 @@ export const DiscordContent = defineComponent({
           return value.textContent.split(needle).flatMap((part, index) => index ? [h('span', { class: 'rounded-lg bg-gray-500/20 p-1 font-medium' }, needle), part] : [part]);
         }
         if (value.nodeType !== 1) return null;
+        const seconds = value.getAttribute('data-discord-timestamp');
+        if (seconds !== null) return h(RelativeTimestamp, { seconds: Number(seconds), title: value.getAttribute('title') });
         const index = value.getAttribute('data-discord-reference');
         if (index !== null) {
           const reference = content.value.references[Number(index)];
