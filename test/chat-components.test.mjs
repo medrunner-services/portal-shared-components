@@ -38,18 +38,19 @@ test('relative timestamps and chat headers tick every second from one clock and 
     const header = () => document.querySelector('discord-message').timestamp;
     assert.equal(body(), '1 second ago');
     assert.equal(document.querySelector('.mr-discord-content span').title, new Date(created).toISOString());
-    assert.equal(header(), chatTimestamp(created, now));
+    assert.equal(header(), chatTimestamp(created, now, state.locale));
     assert.equal(intervals, 1);
     for (const [elapsed, label] of [[2000, '2 seconds ago'], [59000, '59 seconds ago'], [60000, '1 minute ago'], [120000, '2 minutes ago']]) {
       now = created + elapsed; tick(); await nextTick();
       assert.equal(body(), label);
-      assert.equal(header(), chatTimestamp(created, now));
+      assert.equal(header(), chatTimestamp(created, now, state.locale));
     }
     now = created + 180000;
     document.dispatchEvent(new Event('visibilitychange')); await nextTick();
     assert.equal(body(), '3 minutes ago');
     state.locale = 'de-DE'; await nextTick();
     assert.equal(body(), 'vor 3 Minuten');
+    assert.equal(header(), chatTimestamp(created, now, state.locale));
     state.locale = 'en-US';
     state.text = `<t:${(now + 60000) / 1000}:R>`; await nextTick();
     assert.equal(body(), 'in 1 minute');
