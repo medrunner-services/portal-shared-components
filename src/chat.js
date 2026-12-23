@@ -163,8 +163,10 @@ export function createChatComponents(Content, useOptions) {
         slots.before?.(),
         ready.value ? h('discord-messages', { ref: content, class: 'mr-discord-component', '.lightTheme': props.lightTheme, '.noBackground': true,
           style: { display: 'block', border: 'none' } }, rows.value.length ? rows.value.map(renderRow) : h('p', { style: 'text-align:center;padding:1rem' }, props.labels.empty)) : null,
-        !props.transcript && (!following.value || props.contextMode) ? h('button', { type: 'button', class: 'mr-chat-latest',
-          onClick: () => { scroll?.latest(); emit('latest'); } }, props.labels.latest) : null,
+        !props.transcript && (!following.value || props.contextMode) ? h('div', { class: 'mr-chat-latest-overlay' }, [
+          h('button', { type: 'button', class: 'mr-chat-latest',
+            onClick: () => { scroll?.latest(); emit('latest'); } }, props.labels.latest),
+        ]) : null,
       ]);
     },
   });

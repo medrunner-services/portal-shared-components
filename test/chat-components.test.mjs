@@ -173,13 +173,43 @@ test('scroll anchoring preserves a middle row through prepend/expansion and disp
   }
   const scroll = createChatScroll(container, content);
   assert.equal(top, 600);
+  container.scrollTop = 590; container.dispatchEvent(new Event('scroll'));
+  content.lastElementChild.textContent = 'Updated timestamp';
+  await flush(); assert.equal(top, 590, 'a content update must not pull the reader back to the bottom');
   container.scrollTop = 250; container.dispatchEvent(new Event('scroll'));
   height += 100; shift += 100; content.prepend(document.createElement('p'));
   await flush(); assert.equal(top, 350);
   height += 50; shift += 50; scroll.update(); await flush(); assert.equal(top, 400);
+  container.scrollTop = height - 200; container.dispatchEvent(new Event('scroll'));
+  height += 20; scroll.update(); await flush();
+  assert.equal(top, height - 200, 'manually reaching the bottom resumes following new content');
   scroll.latest(); await flush(); assert.equal(top, height - 200);
   scroll.dispose(); const before = top; height += 100; content.append(document.createElement('p')); await flush(); assert.equal(top, before);
   container.remove();
+});
+
+test('removing the first visible row preserves the next surviving visible row', async () => {
+  const container = document.createElement('div'), content = document.createElement('div'); container.append(content); document.body.append(container);
+  let top = 0;
+  Object.defineProperties(container, { clientHeight: { get: () => 200 }, scrollHeight: { get: () => content.children.length * 100 },
+    scrollTop: { get: () => top, set: value => { top = Math.max(0, Math.min(container.scrollHeight - 200, value)); } } });
+  container.getBoundingClientRect = () => ({ top: 0, bottom: 200 });
+  for (let index = 0; index < 8; index++) {
+    const element = document.createElement('article'); element.dataset.rowKey = `message:${index}`;
+    element.getBoundingClientRect = () => {
+      const position = [...content.children].indexOf(element) * 100 - top;
+      return { top: position, bottom: position + 100 };
+    };
+    content.append(element);
+  }
+  const scroll = createChatScroll(container, content);
+  try {
+    container.scrollTop = 250; container.dispatchEvent(new Event('scroll'));
+    const next = content.children[3];
+    content.children[2].remove(); await flush();
+    assert.equal(next.getBoundingClientRect().top, 50);
+    assert.equal(top, 150);
+  } finally { scroll.dispose(); container.remove(); }
 });
 
 test('message actions rebind outside-click dismissal after a PiP document adoption', async () => {
@@ -206,8 +236,11 @@ test('scroll frames move to the active PiP window and cancel work in the previou
   pip.window.cancelAnimationFrame = id => pipCancelled.push(id);
   try {
     const scroll = createChatScroll(container, content); scroll.update();
-    pip.window.document.body.append(pip.window.document.adoptNode(container)); scroll.update();
+    pip.window.document.body.append(pip.window.document.adoptNode(container));
+    container.scrollTop = 0; container.dispatchEvent(new Event('scroll')); scroll.update();
     assert.deepEqual(openerCancelled, [11]); assert.equal(scheduled.length, 1);
+    scheduled[0](); assert.equal(container.scrollTop, 300, 'document adoption must preserve follow mode despite resetting scrollTop');
+    scroll.update();
     scroll.dispose(); assert.deepEqual(pipCancelled, [22]);
   } finally { window.requestAnimationFrame = originalFrame; window.cancelAnimationFrame = originalCancel; container.remove(); pip.window.close(); }
 });
