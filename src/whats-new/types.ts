@@ -10,18 +10,25 @@ interface Evidence {
 export interface ChangeNote {
   id: string;
   title: string;
+  historical?: false;
   summary: readonly string[];
   images: readonly (Evidence & { alt: string })[];
   diagrams: readonly Evidence[];
 }
 
+export interface HistoricalChange {
+  id: string;
+  title: string;
+  historical: true;
+}
+
 export interface ReleaseSet {
   id: string;
-  from: string;
+  from?: string;
   to: string;
   dates: Readonly<Record<string, string | undefined>>;
-  introduction: string;
-  groups: readonly { kind: ChangeKind; heading: string; changes: readonly ChangeNote[] }[];
+  introduction?: string;
+  groups: readonly { kind: ChangeKind; heading: string; changes: readonly (ChangeNote | HistoricalChange)[] }[];
 }
 
 export interface WhatsNewCatalog {

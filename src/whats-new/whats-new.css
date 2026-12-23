@@ -148,7 +148,7 @@
 .mr-wn-release-group:last-child { margin-block-end:0; }
 .mr-wn-release-group h3 { margin:0; font-size:1rem; font-weight:600; }
 .mr-wn-release-group ul { margin:.375rem 0 0; padding:0; list-style:none; }
-.mr-wn-item {
+.mr-wn-item,.mr-wn-history-item {
   display:flex;
   align-items:center;
   gap:.5rem;
@@ -158,6 +158,8 @@
   text-align:start;
 }
 .mr-wn-item > span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mr-wn-history-item { align-items:flex-start; overflow-wrap:anywhere; }
+.mr-wn-history-item .mr-wn-kind { margin-block-start:.125rem; }
 .mr-wn-kind {
   display:inline-grid;
   place-items:center;

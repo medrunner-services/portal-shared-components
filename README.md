@@ -27,6 +27,7 @@ Pass the portal's generated `catalog`, session `storageKey`, translated `labels`
 The component includes its styles, Profile list, first-visit dialog, archive navigation, screenshot gallery, and diagram comparison.
 Keep each portal's release catalog and evidence assets in that portal.
 Release dates use the published calendar date for the exact label and the reader's local calendar day for the relative label.
+Legacy recap pages can carry a single release version and entries marked `historical: true`. Those entries need only an ID and title and appear as plain list items.
 
 ```ts
 import { createMetadataClient, DiscordReferences } from '@medrunner/portal-shared-components';

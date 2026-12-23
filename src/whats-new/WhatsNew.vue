@@ -112,7 +112,7 @@ onBeforeUnmount(() => clearTimeout(clock));
     </div>
 
     <dialog
-      ref="dialog" class="mr-wn-dialog" :aria-labelledby="titleId" :aria-describedby="selected ? undefined : introductionId"
+      ref="dialog" class="mr-wn-dialog" :aria-labelledby="titleId" :aria-describedby="!selected && release.introduction ? introductionId : undefined"
       @cancel.prevent="dismissDialog" @close="handleClose"
       @pointerdown="backdropPressed = clickedBackdrop($event)" @click.self="handleBackdropClick"
     >
@@ -136,7 +136,7 @@ onBeforeUnmount(() => clearTimeout(clock));
           <WhatsNewEvidence :key="selected.change.id" :change="selected.change" :labels="labels" :asset-url="assetUrl" />
         </template>
         <template v-else>
-          <p :id="introductionId" class="mr-wn-introduction">{{ release.introduction }}</p>
+          <p v-if="release.introduction" :id="introductionId" class="mr-wn-introduction">{{ release.introduction }}</p>
           <WhatsNewReleaseList
             :release="release" :index="index" :count="catalog.releases.length" two-columns
             :labels="labels" :locale="locale" :today="today" @navigate="navigate" @select="selectChange"

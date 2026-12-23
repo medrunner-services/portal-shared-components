@@ -20,7 +20,8 @@ const emit = defineEmits<{
 
 const versions = computed(() => {
   const format = createReleaseDateFormatter(props.locale, props.today);
-  return [props.release.from, props.release.to].map(version => {
+  const { from, to } = props.release;
+  return (from ? [from, to] : [to]).map(version => {
     const date = props.release.dates[version];
     return { version, date, label: format(date) };
   });
@@ -54,7 +55,11 @@ const versions = computed(() => {
         <h3>{{ labels.categories[group.kind] ?? group.heading }}</h3>
         <ul>
           <li v-for="change in group.changes" :key="change.id">
-            <button type="button" class="mr-wn-item" :data-change="change.id" :title="change.title" aria-haspopup="dialog" @click="emit('select', change, group.kind)">
+            <div v-if="change.historical" class="mr-wn-history-item">
+              <WhatsNewKindIcon :kind="group.kind" />
+              <span>{{ change.title }}</span>
+            </div>
+            <button v-else type="button" class="mr-wn-item" :data-change="change.id" :title="change.title" aria-haspopup="dialog" @click="emit('select', change, group.kind)">
               <WhatsNewKindIcon :kind="group.kind" />
               <span>{{ change.title }}</span>
             </button>
