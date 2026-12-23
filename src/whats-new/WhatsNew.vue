@@ -90,21 +90,21 @@ function handleClose() {
 onMounted(() => {
   if (!release.value) return;
   refreshToday();
-  if (!session.hasDismissed(props.catalog.current)) showFullRelease();
+  if (props.announcement && !session.hasDismissed(props.catalog.current)) showFullRelease();
 });
 onBeforeUnmount(() => clearTimeout(clock));
 </script>
 
 <template>
-  <section v-if="release" class="mr-whats-new">
-    <div class="mr-wn-section-header">
+  <component :is="announcement ? 'div' : 'section'" v-if="release" class="mr-whats-new">
+    <div v-if="!announcement" class="mr-wn-section-header">
       <h2 class="mr-wn-section-title">{{ labels.title }}</h2>
       <button ref="openButton" type="button" class="mr-wn-button" aria-haspopup="dialog" @click="showFullRelease">
         {{ labels.readMore }}
       </button>
     </div>
 
-    <div class="mr-wn-card">
+    <div v-if="!announcement" class="mr-wn-card">
       <WhatsNewReleaseList
         :release="release" :index="index" :count="catalog.releases.length"
         :labels="labels" :locale="locale" :today="today" :build-version="release.id === catalog.current ? buildVersion : undefined"
@@ -150,5 +150,5 @@ onBeforeUnmount(() => clearTimeout(clock));
         <button type="button" class="mr-wn-button" @click="dismissDialog">{{ labels.dismiss }}</button>
       </footer>
     </dialog>
-  </section>
+  </component>
 </template>
