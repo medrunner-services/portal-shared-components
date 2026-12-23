@@ -5,3 +5,5 @@ export declare function createWhatsNewSession(storageKey: string): {
 
 export declare function createReleaseDateFormatter(locale: string, now: Date):
   (date: string | undefined) => { absolute: string; relative: string } | undefined;
+
+export declare function resolveRecapEndpoint(reviewedVersion: string, buildVersion?: string): string;

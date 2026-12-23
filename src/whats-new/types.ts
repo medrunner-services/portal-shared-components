@@ -52,5 +52,6 @@ export interface WhatsNewProps {
   storageKey: string;
   labels: WhatsNewLabels;
   locale: string;
+  buildVersion?: string;
   assetUrl: (path: string) => string;
 }

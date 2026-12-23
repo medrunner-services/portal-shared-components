@@ -107,7 +107,8 @@ onBeforeUnmount(() => clearTimeout(clock));
     <div class="mr-wn-card">
       <WhatsNewReleaseList
         :release="release" :index="index" :count="catalog.releases.length"
-        :labels="labels" :locale="locale" :today="today" @navigate="navigate" @select="selectChange"
+        :labels="labels" :locale="locale" :today="today" :build-version="release.id === catalog.current ? buildVersion : undefined"
+        @navigate="navigate" @select="selectChange"
       />
     </div>
 
@@ -139,7 +140,8 @@ onBeforeUnmount(() => clearTimeout(clock));
           <p v-if="release.introduction" :id="introductionId" class="mr-wn-introduction">{{ release.introduction }}</p>
           <WhatsNewReleaseList
             :release="release" :index="index" :count="catalog.releases.length" two-columns
-            :labels="labels" :locale="locale" :today="today" @navigate="navigate" @select="selectChange"
+            :labels="labels" :locale="locale" :today="today" :build-version="release.id === catalog.current ? buildVersion : undefined"
+            @navigate="navigate" @select="selectChange"
           />
         </template>
       </div>

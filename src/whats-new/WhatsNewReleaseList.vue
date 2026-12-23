@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ChangeKind, ChangeNote, ReleaseSet, WhatsNewLabels } from './types';
 import { computed } from 'vue';
-import { createReleaseDateFormatter } from './state.js';
+import { createReleaseDateFormatter, resolveRecapEndpoint } from './state.js';
 import WhatsNewKindIcon from './WhatsNewKindIcon.vue';
 
 const props = defineProps<{
@@ -11,6 +11,7 @@ const props = defineProps<{
   labels: WhatsNewLabels;
   locale: string;
   today: Date;
+  buildVersion?: string;
   twoColumns?: boolean;
 }>();
 const emit = defineEmits<{
@@ -20,7 +21,8 @@ const emit = defineEmits<{
 
 const versions = computed(() => {
   const format = createReleaseDateFormatter(props.locale, props.today);
-  const { from, to } = props.release;
+  const { from } = props.release;
+  const to = resolveRecapEndpoint(props.release.to, props.buildVersion);
   return (from ? [from, to] : [to]).map(version => {
     const date = props.release.dates[version];
     return { version, date, label: format(date) };

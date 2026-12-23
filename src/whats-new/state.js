@@ -18,6 +18,18 @@ export function createWhatsNewSession(storageKey) {
 
 const dayMs = 86_400_000;
 
+/** Let CI name the active range within the same release line as its reviewed evidence. */
+export function resolveRecapEndpoint(reviewedVersion, buildVersion) {
+  const release = /^(\d+\.\d+\.\d+)(?:-([a-z]+)\.(\d+))?$/i;
+  const reviewed = release.exec(reviewedVersion.replace(/^v/, ''));
+  const built = release.exec((buildVersion ?? '').replace(/^v/, '').split('+')[0]);
+  if (!reviewed || !built || reviewed[1] !== built[1]) return reviewedVersion;
+  if (!built[2] || (built[2] === reviewed[2] && Number(built[3]) >= Number(reviewed[3]))) {
+    return 'v' + built[0];
+  }
+  return reviewedVersion;
+}
+
 /** Compare the release's calendar date with today in the reader's time zone. */
 export function createReleaseDateFormatter(locale, now) {
   const absolute = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
