@@ -48,6 +48,7 @@ export interface WhatsNewLabels {
 }
 
 export interface WhatsNewProps {
+  announcement?: boolean;
   catalog: WhatsNewCatalog;
   storageKey: string;
   labels: WhatsNewLabels;
