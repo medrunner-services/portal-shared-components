@@ -1,0 +1,49 @@
+export type ChangeKind = 'feature' | 'change' | 'fix' | 'removal';
+
+interface Evidence {
+  version: string;
+  asset: string;
+  width: number;
+  height: number;
+}
+
+export interface ChangeNote {
+  id: string;
+  title: string;
+  summary: readonly string[];
+  images: readonly (Evidence & { alt: string })[];
+  diagrams: readonly Evidence[];
+}
+
+export interface ReleaseSet {
+  id: string;
+  from: string;
+  to: string;
+  dates: Readonly<Record<string, string | undefined>>;
+  introduction: string;
+  groups: readonly { kind: ChangeKind; heading: string; changes: readonly ChangeNote[] }[];
+}
+
+export interface WhatsNewCatalog {
+  current: string;
+  releases: readonly ReleaseSet[];
+}
+
+export interface WhatsNewLabels {
+  title: string;
+  readMore: string;
+  close: string;
+  dismiss: string;
+  back: string;
+  previous: string;
+  next: string;
+  categories: Partial<Record<ChangeKind, string>>;
+}
+
+export interface WhatsNewProps {
+  catalog: WhatsNewCatalog;
+  storageKey: string;
+  labels: WhatsNewLabels;
+  locale: string;
+  assetUrl: (path: string) => string;
+}

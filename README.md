@@ -20,6 +20,14 @@ Shared Vue components for Client and Staff Portals. Consumers pin this repositor
 
 Clone with `--recurse-submodules`, or run `git submodule update --init --recursive` before `pnpm install --frozen-lockfile`. Within this repository, run `pnpm install --frozen-lockfile` and `pnpm test`. Update a consumer by committing a reviewed submodule revision and its pnpm lockfile changes. Keep Vue as a peer dependency so each portal uses one Vue runtime.
 
+## What’s New
+
+Import `WhatsNew` from `@medrunner/portal-shared-components/whats-new` in a Vue/Vite consumer.
+Pass the portal's generated `catalog`, session `storageKey`, translated `labels`, active `locale`, and an `assetUrl(path)` resolver for its Vite base path.
+The component includes its styles, Profile list, first-visit dialog, archive navigation, screenshot gallery, and diagram comparison.
+Keep each portal's release catalog and evidence assets in that portal.
+Release dates use the published calendar date for the exact label and the reader's local calendar day for the relative label.
+
 ```ts
 import { createMetadataClient, DiscordReferences } from '@medrunner/portal-shared-components';
 const client = createMetadataClient(async references => {
