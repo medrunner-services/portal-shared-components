@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { parseContent, plainText, channelPresentation, safeAvatar, defaultAvatar, roleColor } from '../src/parser.js';
+import { parseContent, plainText, channelPresentation, safeAvatar, defaultAvatar, roleColor, roleTint } from '../src/parser.js';
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://portal.invalid' });
 for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement', 'Node', 'Document', 'DocumentFragment', 'customElements', 'CSSStyleSheet', 'Event', 'EventTarget', 'CustomEvent']) {
   if (dom.window[name]) globalThis[name] = dom.window[name];
@@ -19,7 +19,27 @@ test('native syntax, legacy opt-in, code, escaping and link destinations', () =>
   assert.equal(channelPresentation(15), 'forum');
   assert.equal(channelPresentation(999), 'channel');
   assert.notEqual(roleColor('#57f287', true), '#57f287');
-  assert.equal(roleColor('#57f287', false), '#57f287');
+  assert.equal(roleColor('#ffffff', false), '#ffffff');
+});
+
+test('role colours meet text contrast on their shared tint across both theme surface ranges', () => {
+  const luminance = rgb => rgb.reduce((sum, channel, index) => {
+    const normalized = channel / 255;
+    return sum + (normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][index];
+  }, 0);
+  for (const light of [false, true]) for (const red of [0, 64, 128, 192, 255]) for (const green of [0, 64, 128, 192, 255]) for (const blue of [0, 64, 128, 192, 255]) {
+    const source = '#' + [red, green, blue].map(value => value.toString(16).padStart(2, '0')).join('');
+    const foreground = roleColor(source, light);
+    const rgba = roleTint(foreground).slice(1).match(/../g).map(value => Number.parseInt(value, 16));
+    const surface = light ? [229, 231, 235] : [75, 85, 99];
+    const background = surface.map((value, index) => value * (1 - rgba[3] / 255) + rgba[index] * rgba[3] / 255);
+    const values = [luminance(rgba.slice(0, 3)), luminance(background)].sort((a, b) => a - b);
+    assert.ok((values[1] + 0.05) / (values[0] + 0.05) >= 4.5, `${source} in ${light ? 'light' : 'dark'}`);
+  }
+  assert.equal(roleColor('#000000', true), '#000000');
+  assert.notEqual(roleColor('#000000', false), '#000000');
+  assert.equal(roleColor('invalid', false), undefined);
+  assert.equal(roleTint(null), undefined);
 });
 test('plain notifications use RSI/cache substitutions and remain text', () => {
   assert.equal(plainText('Hi <@123> <#456>', () => ({ name: 'Channel' }), { 123: 'RSI' }), 'Hi @RSI #Channel');

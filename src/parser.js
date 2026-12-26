@@ -76,13 +76,29 @@ export function mentionsUser(text, id) {
   return Boolean(id) && parseContent(text, { legacy: true }).references.some(reference => reference.kind === 'user' && reference.id === id);
 }
 
-/** Keep role identity color while ensuring readable foregrounds on light surfaces. */
+const roleTintAlpha = 26;
+const rgbColor = color => [1, 3, 5].map(offset => Number.parseInt(color.slice(offset, offset + 2), 16));
+const luminance = values => values.map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+
+/** Shared role-chip tint; the same alpha is used by the contrast calculation. */
+export function roleTint(color) {
+  return /^#[\da-f]{6}$/i.test(color ?? '') ? color + roleTintAlpha.toString(16) : undefined;
+}
+
+/** Preserve readable identity colours; adjust every other colour towards the theme's foreground. */
 export function roleColor(color, light) {
   if (!/^#[\da-f]{6}$/i.test(color ?? '')) return undefined;
-  if (!light) return color;
-  let rgb = [1, 3, 5].map(offset => Number.parseInt(color.slice(offset, offset + 2), 16));
-  const luminance = values => values.map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-  while (1.05 / (luminance(rgb) + 0.05) < 5) rgb = rgb.map(value => Math.floor(value * 0.9));
+  // Conservative surfaces include selected light options and hovered dark options.
+  const surface = light ? [229, 231, 235] : [75, 85, 99];
+  const alpha = roleTintAlpha / 255;
+  let rgb = rgbColor(color);
+  const contrast = () => {
+    const foreground = luminance(rgb);
+    const background = luminance(surface.map((value, index) => value * (1 - alpha) + rgb[index] * alpha));
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  };
+  if (contrast() >= 4.5) return color;
+  while (contrast() < 4.5) rgb = rgb.map(value => light ? Math.floor(value * 0.9) : Math.ceil(value + (255 - value) * 0.1));
   return '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('');
 }
 

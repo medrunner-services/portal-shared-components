@@ -26,6 +26,7 @@ declare module 'vue' {
 export function mentionsUser(text: string | null | undefined, id: string | null | undefined): boolean;
 
 export function roleColor(color: string | null | undefined, light: boolean): string | undefined;
+export function roleTint(color: string | null | undefined): string | undefined;
 export function legacyHtmlMentions(message: string | null | undefined, senderId: string | null | undefined, user: {id?: string | null; discordId?: string | null; rsiHandle?: string | null}, substitutions?: Record<string, string>): string;
 export { useChatConversation } from './chat-conversation.js';
 
