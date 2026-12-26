@@ -46,6 +46,11 @@ Configure Vue/Vite's `isCustomElement` for `discord-*`. Use `<DiscordContent :te
 
 Native references are tokenized before sanitization. Code, escaped syntax and link destinations remain literal. Parsed Markdown is sanitized and mapped to controlled Vue nodes; metadata labels are text. Avatar hosts are restricted to Discord CDN hosts; failed custom/default images ultimately use a bundled SVG fallback. Cold requests show compact static skeletons with translated accessible loading labels and optional user-avatar placeholders; completed unavailable/missing requests show a typed reference with its identifier. Metadata names never replace platform chat author names or avatars.
 
+All coloured role references share a theme-aware contrast policy.
+Readable identity colours are preserved; other colours move toward black in light mode or white in dark mode until text meets 4.5:1 against the supported portal surfaces, including selected and hovered options.
+The calculation includes the chip's shared translucent tint, which stays stable on hover; an inset outline supplies hover feedback.
+This applies equally to default black and custom colours without role-specific rules.
+
 `plainText(text, client.peek, substitutions)` supports notifications without fetching or waiting. Supply existing RSI substitutions keyed by Discord ID. `createMetadataClient` batches at 100 distinct references and shares pending work; it caches up to 2,000 results for one minute. This browser cache is a presentation optimization; the API owns stale-while-revalidate and record-agnostic metadata lookup. Do not copy API credentials into the browser.
 
 Mounted reference components register lookups with one app-scoped client. A shared macrotask scheduler collects siblings and Vue post-flush updates, deduplicates in-flight references, and sends chunks of at most 100. Re-renders and fresh-cache remounts send no requests. The in-memory cache defaults to 60-second freshness, 15-minute resolved retention, 15-second missing/unsupported caching, two-second transient-failure backoff and 2,000 entries. Stale resolved names stay visible during refresh failures. Nothing is persisted to browser storage. Optional third-argument `MetadataCacheOptions` adjusts these bounds.

@@ -26,7 +26,11 @@ export function prepareDiscordStyles() {
       if (name === 'discord-mention' && !root.querySelector('style[data-mr-mention]')) {
         const style = this.ownerDocument.createElement('style');
         style.dataset.mrMention = '';
-        style.textContent = 'svg.discord-mention-icon { width:1em; height:1em; margin-right:.2em; margin-bottom:0; vertical-align:-.15em; }';
+        style.textContent = `
+          svg.discord-mention-icon { width:1em; height:1em; margin-right:.2em; margin-bottom:0; vertical-align:-.15em; }
+          :host(.mr-discord-component[type="role"][color]) { background-color:var(--mr-role-tint)!important; }
+          :host(.mr-discord-component[type="role"][color]:hover) { box-shadow:inset 0 0 0 1px currentColor; }
+        `;
         root.prepend(style);
       }
       if (name === 'discord-message' && !root.querySelector('style[data-mr-message]')) {
