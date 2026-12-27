@@ -29,7 +29,7 @@ export function prepareDiscordStyles() {
         style.textContent = `
           svg.discord-mention-icon { width:1em; height:1em; margin-right:.2em; margin-bottom:0; vertical-align:-.15em; }
           :host(.mr-discord-component[type="role"][color]) { background-color:var(--mr-role-tint)!important; }
-          :host(.mr-discord-component[type="role"][color]:hover) { box-shadow:inset 0 0 0 1px currentColor; }
+          :host(.mr-discord-component[type="role"][color]:hover) { background-color:var(--mr-role-hover-tint)!important; }
         `;
         root.prepend(style);
       }
