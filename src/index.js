@@ -135,7 +135,7 @@ export const DiscordReference = defineComponent({
       const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const color = roleColor(entity?.color, light);
-      const mention = h('discord-mention', { class: 'mr-discord-component', style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(color)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h('discord-mention', { class: 'mr-discord-component', style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? h('img', {
         src: failed.value > 1 ? localAvatar : failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },

@@ -22,24 +22,28 @@ test('native syntax, legacy opt-in, code, escaping and link destinations', () =>
   assert.equal(roleColor('#ffffff', false), '#ffffff');
 });
 
-test('role colours meet text contrast on their shared tint across both theme surface ranges', () => {
+test('role colours pass 4.5:1 on exact-color default and hover fills in both themes', () => {
+  const channels = color => color.slice(1).match(/../g).map(value => Number.parseInt(value, 16));
   const luminance = rgb => rgb.reduce((sum, channel, index) => {
     const normalized = channel / 255;
     return sum + (normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][index];
   }, 0);
   for (const light of [false, true]) for (const red of [0, 64, 128, 192, 255]) for (const green of [0, 64, 128, 192, 255]) for (const blue of [0, 64, 128, 192, 255]) {
     const source = '#' + [red, green, blue].map(value => value.toString(16).padStart(2, '0')).join('');
-    const foreground = roleColor(source, light);
-    const rgba = roleTint(foreground).slice(1).match(/../g).map(value => Number.parseInt(value, 16));
-    const surface = light ? [229, 231, 235] : [75, 85, 99];
-    const background = surface.map((value, index) => value * (1 - rgba[3] / 255) + rgba[index] * rgba[3] / 255);
-    const values = [luminance(rgba.slice(0, 3)), luminance(background)].sort((a, b) => a - b);
-    assert.ok((values[1] + 0.05) / (values[0] + 0.05) >= 4.5, `${source} in ${light ? 'light' : 'dark'}`);
+    const foreground = luminance(channels(roleColor(source, light)));
+    for (const hover of [false, true]) {
+      const fill = roleTint(source, light, hover);
+      const background = luminance(channels(fill));
+      assert.ok((Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05) >= 4.5, `${source} in ${light ? 'light' : 'dark'} ${hover ? 'hover' : 'default'}`);
+    }
   }
+  assert.equal(roleColor('#F1C40F', false), '#F1C40F');
+  assert.equal(roleColor('#71368A', true), '#71368A');
   assert.equal(roleColor('#000000', true), '#000000');
   assert.notEqual(roleColor('#000000', false), '#000000');
   assert.equal(roleColor('invalid', false), undefined);
   assert.equal(roleTint(null), undefined);
+  assert.equal(roleTint('#e74c3c', false), '#352b36');
 });
 test('plain notifications use RSI/cache substitutions and remain text', () => {
   assert.equal(plainText('Hi <@123> <#456>', () => ({ name: 'Channel' }), { 123: 'RSI' }), 'Hi @RSI #Channel');
