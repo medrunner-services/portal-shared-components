@@ -1,3 +1,4 @@
+import { UserCircleIcon } from "@heroicons/vue/24/solid";
 import { prepareDiscordStyles } from './discord-styles.js';
 export { createChatWindow, updateMessageReferences } from './chat-window.js';
 import { createChatComponents } from './chat.js';
@@ -8,16 +9,22 @@ import DOMPurify from 'dompurify';
 import { relativeTime, useRelativeClock } from './relative-time.js';
 import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor, roleTint } from './parser.js';
 export * from './parser.js';
+const mentionReady = ref(!!globalThis.customElements?.get('discord-mention'));
+let mentionDefinition;
+function prepareMention() {
+  return mentionDefinition ??= import('@skyra/discord-components-core/discord-mention.js').then(() => {
+    prepareDiscordStyles(); mentionReady.value = true;
+  });
+}
 const context = Symbol('Discord references');
 const referenceStyle = 'text-decoration:none!important;line-height:1.25';
-const localAvatar = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="16" fill="#5865f2"/><circle cx="16" cy="12" r="5" fill="white"/><path d="M6 28a10 10 0 0 1 20 0" fill="white"/></svg>');
 
 /** Coalesce component requests into bounded batches; display names never become HTML. */
 export function createMetadataClient(resolve, guildId, options = {}) {
   const { freshMs = 60_000, retentionMs = 900_000, missingMs = 15_000, retryMs = 2_000, maxEntries = 2000, now = Date.now } = options;
   const entries = new Map(), pending = new Map();
   const revision = ref(0);
-  let scheduled = false, flushing = false;
+  let scheduled = false, flushing = false, sequence = 0;
   const normalize = reference => ({ ...reference, guildId: reference.guildId ?? unref(guildId) });
   const peek = reference => {
     revision.value;
@@ -34,7 +41,7 @@ export function createMetadataClient(resolve, guildId, options = {}) {
     if (pending.has(key)) return pending.get(key).promise;
     let complete;
     const promise = new Promise(done => { complete = done; });
-    pending.set(key, { reference, promise, complete });
+    pending.set(key, { reference, promise, complete, sequence: ++sequence });
     // One macrotask includes Vue's mounted hooks and post-flush updates across sibling surfaces.
     if (!scheduled && !flushing) { scheduled = true; setTimeout(flush, 0); }
     return promise;
@@ -52,7 +59,7 @@ export function createMetadataClient(resolve, guildId, options = {}) {
           const current = entries.get(key), instant = now();
           const preserved = result.status === 'unavailable' && current?.result.status === 'resolved' && current.retainUntil > instant;
           const duration = result.status === 'resolved' ? freshMs : result.status === 'unavailable' ? retryMs : missingMs;
-          const entry = preserved ? { ...current, until: instant + retryMs } : { result, until: instant + duration, retainUntil: instant + (result.status === 'resolved' ? Math.max(freshMs, retentionMs) : duration) };
+          const entry = current?.sequence > item.sequence ? current : preserved ? { ...current, until: instant + retryMs } : { sequence: item.sequence, result, until: instant + duration, retainUntil: instant + (result.status === 'resolved' ? Math.max(freshMs, retentionMs) : duration) };
           entries.delete(key);
           if (entries.size >= maxEntries) entries.delete(entries.keys().next().value);
           entries.set(key, entry);
@@ -62,7 +69,25 @@ export function createMetadataClient(resolve, guildId, options = {}) {
       }
     } finally { flushing = false; }
   }
-  return { peek, load };
+  function prime(results) {
+    if (!Array.isArray(results) || results.length > 100) throw new RangeError('Prime at most 100 guild references');
+    const guild = unref(guildId), instant = now();
+    if (!guild) return;
+    for (const result of results) {
+      const reference = result?.reference;
+      if (result?.status !== 'resolved' || !reference || !['user', 'role', 'channel'].includes(reference.kind)
+        || !/^[1-9]\d{0,19}$/.test(reference.id) || reference.guildId && reference.guildId !== guild) continue;
+      const normalized = normalize(reference), key = referenceKey(normalized), current = entries.get(key);
+      // A search result is a useful identity hint; fresh resolved metadata remains authoritative.
+      if (current?.result.status === 'resolved' && current.until > instant) continue;
+      entries.delete(key);
+      if (entries.size >= maxEntries) entries.delete(entries.keys().next().value);
+      entries.set(key, { sequence: ++sequence, result: { ...result, reference: normalized },
+        until: instant + freshMs, retainUntil: instant + Math.max(freshMs, retentionMs) });
+    }
+    revision.value++;
+  }
+  return { peek, load, prime };
 }
 
 function useOptions() {
@@ -106,7 +131,7 @@ export const DiscordReference = defineComponent({
       try { await navigator.clipboard.writeText(props.id); copyState.value = props.idActions.copied; }
       catch { copyState.value = props.idActions.failed; }
     }
-    const nativeReady = ref(false);
+    const nativeReady = mentionReady;
     const failed = ref(0);
     const reference = computed(() => ({ kind: props.kind, id: props.id, guildId: props.guildId ?? unref(options.guildId) }));
     let mounted = false, generation = 0;
@@ -118,10 +143,10 @@ export const DiscordReference = defineComponent({
       void options.client.load(value).then(finish, finish);
     }
     watch(reference, value => { failed.value = 0; if (mounted) load(value); }, { flush: 'post' });
-    onMounted(() => { mounted = true; load(reference.value); void import('@skyra/discord-components-core/discord-mention.js').then(() => { prepareDiscordStyles(); nativeReady.value = true; }); });
+    onMounted(() => { mounted = true; load(reference.value); void prepareMention().catch(() => {}); });
     return () => {
       const entity = options.client.peek(reference.value);
-      const loading = !nativeReady.value || (!entity && resolving.value);
+      const loading = !entity && resolving.value;
       if (loading) {
         const block = 'display:inline-block;background:rgba(127,127,127,.25);flex-shrink:0;';
         return h('span', {
@@ -135,9 +160,11 @@ export const DiscordReference = defineComponent({
       const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const color = roleColor(entity?.color, light);
-      const mention = h('discord-mention', { class: 'mr-discord-component', style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
-      const image = props.avatar && props.kind === 'user' ? h('img', {
-        src: failed.value > 1 ? localAvatar : failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
+      const mention = h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
+      const image = props.avatar && props.kind === 'user' ? failed.value > 1
+        ? h(UserCircleIcon, { class: 'discord-reference-avatar', 'aria-hidden': true, width: 24, height: 24,
+            style: 'width:24px;height:24px;flex-shrink:0;color:#5865f2' }) : h('img', {
+        src: failed.value === 1 ? defaultAvatar(props.id) : safeAvatar(entity?.avatarUrl) ?? defaultAvatar(props.id),
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
       }) : null;
       const href = props.navigate ? (props.href ? options.link(props.href) : destination(reference.value, options)) : undefined;

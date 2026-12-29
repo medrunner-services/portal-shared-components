@@ -1,6 +1,7 @@
 import { synchronizeDiscordStyles } from './discord-styles.js';
 export const STAFF_AVATAR = 'https://cdn.medrunner.space/theme/red-light/icons/medrunner-icon-fill.svg';
-export const CLIENT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#5865f2"/><circle cx="20" cy="15" r="7" fill="white"/><path d="M6 42v-4a14 14 0 0 1 28 0v4Z" fill="white"/></svg>');
+// Native Discord component avatar alias; retain library-provided presentation.
+export const CLIENT_AVATAR = 'blue';
 const eventPresentations = {
   LeadAccepted: { icon: 'join', tone: 'positive' },
   LeadWithdrew: { icon: 'leave', tone: 'negative' },

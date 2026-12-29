@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ChevronLeftIcon } from "@heroicons/vue/20/solid";
+import { XMarkIcon } from "@heroicons/vue/24/outline";
 import type { ChangeKind, ChangeNote, WhatsNewProps } from './types';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef } from 'vue';
 import { createWhatsNewSession } from './state.js';
@@ -123,16 +125,14 @@ onBeforeUnmount(() => clearTimeout(clock));
           <span>{{ selected?.change.title ?? labels.title }}</span>
         </h2>
         <button ref="closeButton" type="button" class="mr-wn-dialog-close" :aria-label="labels.close" autofocus @click="dismissDialog">
-          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
-            <path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
+          <XMarkIcon aria-hidden="true" />
         </button>
       </header>
 
       <div v-if="isOpen" class="mr-wn-dialog-body">
         <template v-if="selected">
           <button ref="backButton" type="button" class="mr-wn-back" @click="backToRelease">
-            <span aria-hidden="true">‹</span> {{ labels.back }}
+            <ChevronLeftIcon aria-hidden="true" class="mr-wn-nav-icon" /> {{ labels.back }}
           </button>
           <WhatsNewEvidence :key="selected.change.id" :change="selected.change" :labels="labels" :asset-url="assetUrl" />
         </template>
