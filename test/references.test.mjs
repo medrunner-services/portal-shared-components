@@ -9,6 +9,40 @@ for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement'
 const { createApp, h, nextTick, ref } = await import('vue');
 const { createMetadataClient, DiscordReferences, DiscordReference, DiscordContent } = await import('../src/index.js');
 
+test('known primed identity renders immediately while native components prepare', async () => {
+  const client = createMetadataClient(async () => { throw new Error('Primed identity should not fetch'); }, '456');
+  client.prime([{ reference: { kind: 'role', id: '123' }, status: 'resolved', name: 'Logistics Staff Specialist', color: '#71368A' }]);
+  const root = document.createElement('div'); document.body.append(root);
+  const app = createApp({ render: () => h(DiscordReference, { kind: 'role', id: '123', hideId: true }) });
+  app.use(DiscordReferences, { client, guildId: '456', link: url => url, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  app.mount(root);
+  assert.match(root.textContent, /Logistics Staff Specialist/);
+  assert.equal(root.querySelector('.discord-reference-skeleton'), null);
+  await nextTick(); app.unmount(); root.remove();
+});
+
+test('guild-aware bounded priming preserves fresher metadata and defeats older pending replies', async () => {
+  let instant = 100, resolve;
+  const guild = ref('456');
+  const client = createMetadataClient(() => new Promise(done => { resolve = done; }), guild, { now: () => instant, freshMs: 10 });
+  const reference = { kind: 'role', id: '123' };
+  const pending = client.load(reference);
+  await new Promise(done => setTimeout(done, 2));
+  client.prime([{ reference, status: 'resolved', name: 'Known selection' }]);
+  resolve([{ reference: { ...reference, guildId: '456' }, status: 'resolved', name: 'Older reply' }]);
+  assert.equal((await pending).name, 'Known selection');
+  client.prime([{ reference, status: 'resolved', name: 'Older search' }]);
+  assert.equal(client.peek(reference).name, 'Known selection');
+  client.prime([{ reference: { ...reference, guildId: '789' }, status: 'resolved', name: 'Wrong guild' }]);
+  assert.equal(client.peek(reference).name, 'Known selection');
+  instant += 11;
+  client.prime([{ reference, status: 'resolved', name: 'Refreshed search' }]);
+  assert.equal(client.peek(reference).name, 'Refreshed search');
+  guild.value = '789';
+  assert.equal(client.peek(reference), undefined);
+  assert.throws(() => client.prime(Array(101).fill({ reference, status: 'resolved' })), RangeError);
+});
+
 test('native syntax, legacy opt-in, code, escaping and link destinations', () => {
   const parsed = parseContent('Hi <@123> <@!456> <@&789> <#321> @654 987 ` <@111> ` \\<@222> [link](https://example.com/<@333>)', { legacy: true });
   assert.deepEqual(parsed.references.map(item => [item.kind, item.id]), [['user','123'],['user','456'],['role','789'],['channel','321'],['user','654']]);
@@ -79,7 +113,8 @@ test('deduplicates and bounds batches while rendering inert metadata and avatar 
   assert.match(image.src, /cdn.discordapp.com/);
   image.dispatchEvent(new dom.window.Event('error')); await nextTick();
   image.dispatchEvent(new dom.window.Event('error')); await nextTick();
-  assert.match(image.src, /^data:image\/svg/);
+  assert.equal(root.querySelector('img'), null);
+  assert.ok(root.querySelector('svg.discord-reference-avatar'));
   app.unmount();
 });
 

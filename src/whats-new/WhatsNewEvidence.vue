@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/vue/20/solid";
 import type { ChangeNote, WhatsNewLabels } from './types';
 import { computed, ref, useTemplateRef } from 'vue';
 
@@ -53,7 +54,7 @@ function syncActive() {
       </div>
       <div v-if="change.images.length > 1" class="mr-wn-gallery-controls" role="group" :aria-label="change.title">
         <button type="button" class="mr-wn-gallery-arrow" :aria-label="labels.previous" :disabled="active === 0" @click="goTo(active - 1)">
-          <span aria-hidden="true">‹</span>
+          <ChevronLeftIcon aria-hidden="true" class="mr-wn-nav-icon" />
         </button>
         <button
           v-for="(image, index) in change.images" :key="image.asset"
@@ -61,7 +62,7 @@ function syncActive() {
           :aria-current="active === index || undefined" @click="goTo(index)"
         />
         <button type="button" class="mr-wn-gallery-arrow" :aria-label="labels.next" :disabled="active === change.images.length - 1" @click="goTo(active + 1)">
-          <span aria-hidden="true">›</span>
+          <ChevronRightIcon aria-hidden="true" class="mr-wn-nav-icon" />
         </button>
       </div>
     </div>

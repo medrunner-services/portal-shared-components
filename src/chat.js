@@ -1,14 +1,12 @@
+import { ArrowUturnLeftIcon, BookmarkIcon, EllipsisHorizontalIcon } from "@heroicons/vue/24/outline";
 import { prepareDiscordStyles } from './discord-styles.js';
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { mentionsUser, plainText } from './parser.js';
 import { CLIENT_AVATAR, STAFF_AVATAR, chatTimestamp, compareMessages, conversationRows, createChatScroll } from './chat-state.js';
 import { useRelativeClock } from './relative-time.js';
 
-const pinIcon = () => h('svg', { viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', fill: 'currentColor' },
-  [h('path', { d: 'M16 9V4l1-1V2H7v1l1 1v5l-3 3v2h6v7l1 1 1-1v-7h6v-2z' })]);
-
-const replyIcon = () => h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-  [h('path', { d: 'M20 20v-6a6 6 0 0 0-6-6H4m5-5L4 8l5 5' })]);
+const pinIcon = () => h(BookmarkIcon, { style: 'width:14px;height:14px;flex-shrink:0', 'aria-hidden': 'true' });
+const replyIcon = () => h(ArrowUturnLeftIcon, { style: 'display:inline-block;width:16px;height:16px;flex-shrink:0;vertical-align:middle', 'aria-hidden': 'true' });
 
 export const ChatActions = defineComponent({
   name: 'ChatActions',
@@ -45,7 +43,7 @@ export const ChatActions = defineComponent({
     return () => h('div', { ref: root, class: 'mr-chat-actions', 'data-open': open.value,
       onFocusout: event => { if (!root.value.contains(event.relatedTarget)) close(false); } }, [
       h('button', { ref: trigger, type: 'button', class: 'mr-chat-trigger', title: props.label, 'aria-label': props.label,
-        'aria-haspopup': 'menu', 'aria-expanded': open.value, onClick: toggle, onKeydown: event => { if (event.key === 'Escape') close(); } }, '•••'),
+        'aria-haspopup': 'menu', 'aria-expanded': open.value, onClick: toggle, onKeydown: event => { if (event.key === 'Escape') close(); } }, [h(EllipsisHorizontalIcon, { style: 'width:18px;height:18px;flex-shrink:0', 'aria-hidden': true })]),
       open.value ? h('div', { ref: menu, role: 'menu', 'aria-label': props.label, class: 'mr-chat-menu', onKeydown: keys },
         props.actions.map(action => h('button', { key: action.id, type: 'button', role: 'menuitem', disabled: action.pending || action.disabled || submitting.value,
           'aria-busy': action.pending || undefined, onClick: () => {

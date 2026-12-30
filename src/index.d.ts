@@ -4,7 +4,7 @@ export * from './chat.js';
 export * from './chat-state.js';
 export interface EntityReference { kind: string; id: string; guildId?: string | null }
 export interface EntityResult { reference: EntityReference; status: string; name?: string | null; avatarUrl?: string | null; color?: string | null; channelType?: number | null }
-export interface MetadataClient { peek(reference: EntityReference): EntityResult | undefined; load(reference: EntityReference): Promise<EntityResult | undefined> }
+export interface MetadataClient { peek(reference: EntityReference): EntityResult | undefined; load(reference: EntityReference): Promise<EntityResult | undefined>; prime(results: EntityResult[]): void }
 export interface MetadataCacheOptions { freshMs?: number; retentionMs?: number; missingMs?: number; retryMs?: number; maxEntries?: number; now?: () => number }
 export function createMetadataClient(resolve: (references: EntityReference[]) => Promise<EntityResult[]>, guildId?: MaybeRef<string | undefined>, options?: MetadataCacheOptions): MetadataClient;
 export function referenceKey(reference: EntityReference): string;
