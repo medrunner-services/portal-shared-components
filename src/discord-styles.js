@@ -27,9 +27,11 @@ export function prepareDiscordStyles() {
         const style = this.ownerDocument.createElement('style');
         style.dataset.mrMention = '';
         style.textContent = `
+          :host(.mr-discord-component[data-active="true"]:not([type="role"][color])) { color:#fff; background-color:hsl(235 85.6% 64.7%); }
+          :host(.mr-discord-component[data-navigate="false"]) { cursor:inherit; }
           svg.discord-mention-icon { width:1em; height:1em; margin-right:.2em; margin-bottom:0; vertical-align:-.15em; }
           :host(.mr-discord-component[type="role"][color]) { background-color:var(--mr-role-tint)!important; }
-          :host(.mr-discord-component[type="role"][color]:hover) { background-color:var(--mr-role-hover-tint)!important; }
+          :host(.mr-discord-component[type="role"][color]:hover), :host(.mr-discord-component[type="role"][color][data-active="true"]) { background-color:var(--mr-role-hover-tint)!important; }
         `;
         root.prepend(style);
       }

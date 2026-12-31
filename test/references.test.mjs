@@ -254,3 +254,20 @@ test('reference colors react to a portal theme class change without a metadata r
   assert.equal(root.querySelector('discord-mention').lightTheme, false);
   app.unmount(); root.remove();
 });
+
+test('reference wrapping is opt-in and container activation preserves distinct highlight semantics', async () => {
+  const client = createMetadataClient(async () => [], '456');
+  client.prime([{ reference: { kind: 'channel', id: '123' }, status: 'resolved', name: 'a-very-long-dispatch-channel-name', channelType: 0 }]);
+  const root = document.createElement('div'); document.body.append(root);
+  const wrap = ref(false), active = ref(false);
+  const app = createApp({ render: () => h(DiscordReference, { kind: 'channel', id: '123', navigate: false, wrap: wrap.value, active: active.value }) });
+  app.use(DiscordReferences, { client, guildId: '456', link: url => url, labels: { loading: () => 'Loading', unavailable: () => 'Unavailable' } });
+  app.mount(root); await nextTick();
+  assert.equal(root.querySelector('.discord-reference').dataset.wrap, 'false');
+  wrap.value = true; active.value = true; await nextTick();
+  assert.equal(root.querySelector('.discord-reference').dataset.wrap, 'true');
+  assert.equal(root.querySelector('.mr-discord-component').dataset.active, 'true');
+  assert.match(root.textContent, /a-very-long-dispatch-channel-name/);
+  assert.equal(root.querySelector('a'), null);
+  app.unmount(); root.remove();
+});

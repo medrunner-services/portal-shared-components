@@ -73,3 +73,8 @@ frames follow the current owner document. Native Discord elements use their
 normal Lit rendering in the opener; adopted/new elements in PiP receive literal
 local shadow styles because constructed stylesheets cannot cross documents.
 This compatibility adapter is scoped to the Discord elements used by the package.
+
+`DiscordReference` stays on one line and truncates with an ellipsis by default.
+Use `:wrap="true"` for references in wrapping prose. `:active="true"` mirrors the
+mention hover appearance when a containing list row is hovered, focused or selected;
+it does not change the separate user-mention `highlight` behavior.

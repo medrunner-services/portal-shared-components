@@ -123,3 +123,8 @@
 .mr-history-presence-choice input { appearance:auto;width:.875rem;height:.875rem;margin:0;accent-color:var(--color-primary-600,#263d55); }
 .dark .mr-history-presence-trigger[aria-expanded=true] { color:var(--color-gray-300,#d1d5db); }
 .dark .mr-history-presence-panel { border-color:var(--color-gray-700,#374151);background:var(--color-gray-800,#1f2937);color:var(--color-gray-100,#f3f4f6); }
+
+/* References remain inline-sized, with an explicit opt-in for prose wrapping. */
+.discord-reference > .mr-discord-component { min-inline-size:0; max-inline-size:100%; }
+.discord-reference[data-wrap="false"] > .mr-discord-component { display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.discord-reference[data-wrap="true"] > .mr-discord-component { white-space:normal; overflow-wrap:anywhere; }

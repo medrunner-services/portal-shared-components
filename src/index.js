@@ -103,7 +103,7 @@ function destination(reference, options) {
 
 export const DiscordReference = defineComponent({
   name: 'DiscordReference',
-  props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true }, hideId: Boolean, idActions: Object },
+  props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true }, hideId: Boolean, wrap: Boolean, active: Boolean, idActions: Object },
   setup(props) {
     const options = useOptions();
     const details = ref(null);
@@ -160,7 +160,7 @@ export const DiscordReference = defineComponent({
       const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const color = roleColor(entity?.color, light);
-      const mention = h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', 'data-wrap': String(props.wrap), 'data-active': String(props.active), 'data-navigate': String(props.navigate), style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
       const image = props.avatar && props.kind === 'user' ? failed.value > 1
         ? h(UserCircleIcon, { class: 'discord-reference-avatar', 'aria-hidden': true, width: 24, height: 24,
             style: 'width:24px;height:24px;flex-shrink:0;color:#5865f2' }) : h('img', {
@@ -168,7 +168,7 @@ export const DiscordReference = defineComponent({
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
       }) : null;
       const href = props.navigate ? (props.href ? options.link(props.href) : destination(reference.value, options)) : undefined;
-      const attrs = { title: props.hideId ? undefined : props.id, onContextmenu: showDetails, onKeydown: showDetails, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere;' + referenceStyle, class: 'discord-reference' };
+      const attrs = { title: props.hideId ? undefined : props.id, onContextmenu: showDetails, onKeydown: showDetails, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;min-width:0;' + referenceStyle, 'data-wrap': String(props.wrap), class: 'discord-reference' };
       const referenceNode = href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
       if (!details.value) return referenceNode;
       return h('span', { style: 'display:contents' }, [referenceNode, h(Teleport, { to: 'body' }, h('div', {
