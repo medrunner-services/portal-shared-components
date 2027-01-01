@@ -1,3 +1,4 @@
+import { FolderIcon } from '@heroicons/vue/24/outline';
 import { UserCircleIcon } from "@heroicons/vue/24/solid";
 import { prepareDiscordStyles } from './discord-styles.js';
 export { createChatWindow, updateMessageReferences } from './chat-window.js';
@@ -7,7 +8,7 @@ export * from './chat-state.js';
 import { computed, defineComponent, h, inject, onMounted, onBeforeUnmount, nextTick, Teleport, ref, unref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { relativeTime, useRelativeClock } from './relative-time.js';
-import { parseContent, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor, roleTint } from './parser.js';
+import { parseContent, mentionLabel, referenceKey, channelPresentation, safeAvatar, defaultAvatar, roleColor, roleTint } from './parser.js';
 export * from './parser.js';
 const mentionReady = ref(!!globalThis.customElements?.get('discord-mention'));
 let mentionDefinition;
@@ -101,6 +102,20 @@ function destination(reference, options) {
   return url ? options.link(url) : undefined;
 }
 
+export const DiscordCategory = defineComponent({
+  name: 'DiscordCategory',
+  props: { id: { type: String, required: true }, name: String, guildId: String },
+  setup(props) {
+    const options = inject(context, null);
+    const reference = computed(() => ({ kind: 'channel', id: props.id, guildId: props.guildId ?? unref(options?.guildId) }));
+    watch([reference, () => props.name], () => { if (!props.name) void options?.client.load(reference.value).catch(() => {}); }, { immediate: true });
+    return () => {
+      const name = props.name ?? options?.client.peek(reference.value)?.name ?? props.id;
+      return h('span', { class: 'discord-category', style: 'display:inline-flex;align-items:center;gap:.375rem;min-width:0;max-width:100%;font-weight:600' }, [h(FolderIcon, { style:'width:1rem;height:1rem;flex-shrink:0', 'aria-hidden':true }), h('span', { title:name, style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, name)]);
+    };
+  }
+});
+
 export const DiscordReference = defineComponent({
   name: 'DiscordReference',
   props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true }, hideId: Boolean, wrap: Boolean, active: Boolean, idActions: Object },
@@ -160,7 +175,7 @@ export const DiscordReference = defineComponent({
       const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const color = roleColor(entity?.color, light);
-      const mention = h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', 'data-wrap': String(props.wrap), 'data-active': String(props.active), 'data-navigate': String(props.navigate), style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, label);
+      const mention = h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', 'data-wrap': String(props.wrap), 'data-active': String(props.active), 'data-navigate': String(props.navigate), style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, nativeReady.value ? mentionLabel(reference.value, label) : label);
       const image = props.avatar && props.kind === 'user' ? failed.value > 1
         ? h(UserCircleIcon, { class: 'discord-reference-avatar', 'aria-hidden': true, width: 24, height: 24,
             style: 'width:24px;height:24px;flex-shrink:0;color:#5865f2' }) : h('img', {
@@ -232,6 +247,7 @@ export const DiscordReferences = {
     }
     app.provide(context, { ...options, light: () => light.value });
     app.component('DiscordReference', DiscordReference);
+    app.component('DiscordCategory', DiscordCategory);
     app.component('DiscordContent', DiscordContent);
   },
 };

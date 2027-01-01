@@ -271,3 +271,27 @@ test('reference wrapping is opt-in and container activation preserves distinct h
   assert.equal(root.querySelector('a'), null);
   app.unmount(); root.remove();
 });
+
+test('built-in everyone receives one mention prefix without changing custom roles or inventing here targets', async () => {
+  const { mentionLabel } = await import('../src/parser.js');
+  assert.equal(mentionLabel({kind:'role',id:'123',guildId:'123'}, '@everyone'), 'everyone');
+  assert.equal(mentionLabel({kind:'role',id:'456',guildId:'123'}, '@everyone'), '@everyone');
+  assert.equal(mentionLabel({kind:'role',id:'456',guildId:'123'}, '@here'), '@here');
+  assert.equal(plainText('<@&123>', () => ({name:'@everyone',reference:{guildId:'123'}})), '@everyone');
+  assert.equal(parseContent('@here @everyone').references.length, 0);
+});
+
+test('categories use a plain folder identity rather than a channel mention', async () => {
+  const { DiscordCategory } = await import('../src/index.js');
+  const client = createMetadataClient(async () => [], '123');
+  client.prime([{ reference:{kind:'channel',id:'456'},status:'resolved',name:'OPERATIONS',channelType:4 }]);
+  const root = document.createElement('div'); document.body.append(root);
+  const app = createApp({render:()=>h(DiscordCategory,{id:'456'})});
+  app.use(DiscordReferences,{client,guildId:'123',link:url=>url,labels:{loading:()=> 'Loading',unavailable:()=> 'Unavailable'}});
+  app.mount(root); await nextTick();
+  assert.equal(root.textContent,'OPERATIONS');
+  assert.equal(root.querySelector('discord-mention'),null);
+  assert.equal(root.querySelector('a'),null);
+  assert.ok(root.querySelector('svg'));
+  app.unmount();root.remove();
+});
