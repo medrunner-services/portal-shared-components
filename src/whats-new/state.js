@@ -1,17 +1,17 @@
-const dismissedInMemory = new Map();
+const seenInMemory = new Map();
 
-/** Remember the last dismissed release for this portal in the current browser session. */
-export function createWhatsNewSession(storageKey) {
+/** Remember the latest seen release locally; the caller scopes storageKey to a portal and account. */
+export function createWhatsNewState(storageKey) {
   return {
-    hasDismissed(id) {
-      if (dismissedInMemory.get(storageKey) === id) return true;
-      try { return window.sessionStorage.getItem(storageKey) === id; }
+    hasSeen(id) {
+      if (seenInMemory.get(storageKey) === id) return true;
+      try { return window.localStorage.getItem(storageKey) === id; }
       catch { return false; }
     },
-    dismiss(id) {
-      dismissedInMemory.set(storageKey, id);
-      try { window.sessionStorage.setItem(storageKey, id); }
-      catch { /* The running portal can still remember the dismissal. */ }
+    markSeen(id) {
+      seenInMemory.set(storageKey, id);
+      try { window.localStorage.setItem(storageKey, id); }
+      catch { /* The running portal can still remember the seen release. */ }
     },
   };
 }

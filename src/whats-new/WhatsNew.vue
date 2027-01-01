@@ -3,14 +3,14 @@ import { ChevronLeftIcon } from "@heroicons/vue/20/solid";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import type { ChangeKind, ChangeNote, WhatsNewProps } from './types';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef } from 'vue';
-import { createWhatsNewSession } from './state.js';
+import { createWhatsNewState } from './state.js';
 import WhatsNewEvidence from './WhatsNewEvidence.vue';
 import WhatsNewKindIcon from './WhatsNewKindIcon.vue';
 import WhatsNewReleaseList from './WhatsNewReleaseList.vue';
 import './whats-new.css';
 
 const props = defineProps<WhatsNewProps>();
-const session = createWhatsNewSession(props.storageKey);
+const seen = createWhatsNewState(props.storageKey);
 const currentIndex = props.catalog.releases.findIndex(release => release.id === props.catalog.current);
 const index = ref(currentIndex);
 const release = computed(() => props.catalog.releases[index.value]);
@@ -37,6 +37,7 @@ function showDialog() {
   if (!dialog.value || dialog.value.open) return;
   isOpen.value = true;
   dialog.value.showModal();
+  seen.markSeen(props.catalog.current);
 }
 
 function showFullRelease() {
@@ -67,7 +68,6 @@ async function backToRelease() {
 }
 
 function dismissDialog() {
-  session.dismiss(props.catalog.current);
   dialog.value?.close();
 }
 
@@ -92,7 +92,7 @@ function handleClose() {
 onMounted(() => {
   if (!release.value) return;
   refreshToday();
-  if (props.announcement && !session.hasDismissed(props.catalog.current)) showFullRelease();
+  if (props.announcement && !seen.hasSeen(props.catalog.current)) showFullRelease();
 });
 onBeforeUnmount(() => clearTimeout(clock));
 </script>
