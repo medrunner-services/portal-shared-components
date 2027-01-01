@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><title>Portal runtime diagnostic verification</title></head><body>
+<div id="app"></div>
+<script type="module">
+import posthog from 'posthog-js';
+import { createApp, h, reactive } from 'vue';
+import { installPortalTelemetry } from '../src/telemetry.ts';
+import { installDiagnosticHandling, runtimeFailure, frontendDiagnosticRecords } from '../src/diagnostics.ts';
+const session = reactive({ authenticated: false, consent: false, userId: 'synthetic-internal-id' });
+// Only the fixture overrides bot filtering/batching. Requests go to its own loopback origin.
+const client = new Proxy(posthog, { get(target, key) {
+  if (key === 'init') return (token, config) => target.init(token, { ...config, opt_out_useragent_filter: true, request_batching: false, disable_compression: true });
+  const value = target[key]; return typeof value === 'function' ? value.bind(target) : value;
+} });
+installPortalTelemetry({ portal: 'transport-check', version: 'test', applicationUrl: location.origin + '/assets/index.js', development: true,
+  token: 'public-fixture-token', apiHost: location.origin, session: () => session }, client);
+const app = createApp({ render: () => h('div', runtimeFailure.value?.message ?? 'ready') });
+installDiagnosticHandling(app, () => 'An error occurred');
+app.mount('#app');
+window.diagnosticSmoke = { session, records: frontendDiagnosticRecords, clear: () => runtimeFailure.value = undefined };
+</script></body></html>

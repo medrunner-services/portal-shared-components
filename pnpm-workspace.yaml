@@ -1,0 +1,2 @@
+allowBuilds:
+  core-js: false # Optional upstream funding notice; no runtime build is needed.
