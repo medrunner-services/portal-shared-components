@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createReleaseDateFormatter, createWhatsNewSession, resolveRecapEndpoint } from '../src/whats-new/state.js';
+import { createReleaseDateFormatter, createWhatsNewState, resolveRecapEndpoint } from '../src/whats-new/state.js';
 
 test('uses the CI release in the active range only within the reviewed release line', () => {
   const reviewed = 'v2.13.0-dev.12';
@@ -33,26 +33,41 @@ test('uses the active locale and readable units for archived ranges', () => {
   assert.notEqual(german('2026-12-22').absolute, format('2026-12-22').absolute);
 });
 
-test('dismisses only the current release for the selected portal, including after reload', async t => {
+test('remembers the latest release per portal and account across browser sessions', async t => {
   const values = new Map();
-  globalThis.window = {
-    sessionStorage: { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) },
-  };
+  const storage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) });
+  globalThis.window = { localStorage: storage(), sessionStorage: storage() };
   t.after(() => { delete globalThis.window; });
-  createWhatsNewSession('staff').dismiss('release-current');
+  createWhatsNewState('staff:account-a').markSeen('release-current');
+  assert.equal(values.get('staff:account-a'), 'release-current');
+
+  // A new browser session keeps local storage but has no session storage or module memory.
+  globalThis.window = { localStorage: storage() };
   const reloaded = await import('../src/whats-new/state.js?reload');
-  assert.equal(reloaded.createWhatsNewSession('staff').hasDismissed('release-current'), true);
-  assert.equal(reloaded.createWhatsNewSession('staff').hasDismissed('release-next'), false);
-  assert.equal(reloaded.createWhatsNewSession('client').hasDismissed('release-current'), false);
+  const account = reloaded.createWhatsNewState('staff:account-a');
+  assert.equal(account.hasSeen('release-current'), true);
+  assert.equal(account.hasSeen('release-next'), false);
+  assert.equal(reloaded.createWhatsNewState('staff:account-b').hasSeen('release-current'), false);
+  assert.equal(reloaded.createWhatsNewState('client:account-a').hasSeen('release-current'), false);
+  account.markSeen('release-next');
+  assert.equal(account.hasSeen('release-next'), true);
+  assert.equal(values.get('staff:account-a'), 'release-next');
+
+  // Another device/browser profile has its own local storage.
+  globalThis.window = { localStorage: { getItem: () => null } };
+  const otherDevice = await import('../src/whats-new/state.js?other-device');
+  assert.equal(otherDevice.createWhatsNewState('staff:account-a').hasSeen('release-next'), false);
 });
 
-test('remembers dismissal in the running portal when storage is blocked', t => {
+test('remembers seen releases in the running portal when storage is blocked', t => {
   globalThis.window = {
-    get sessionStorage() { throw new Error('Storage blocked'); },
+    get localStorage() { throw new Error('Storage blocked'); },
   };
   t.after(() => { delete globalThis.window; });
-  const session = createWhatsNewSession('blocked');
-  session.dismiss('release-current');
-  assert.equal(createWhatsNewSession('blocked').hasDismissed('release-current'), true);
-  assert.equal(session.hasDismissed('release-next'), false);
+  const seen = createWhatsNewState('blocked:account-a');
+  assert.equal(seen.hasSeen('release-current'), false);
+  seen.markSeen('release-current');
+  assert.equal(createWhatsNewState('blocked:account-a').hasSeen('release-current'), true);
+  assert.equal(seen.hasSeen('release-next'), false);
+  assert.equal(createWhatsNewState('blocked:account-b').hasSeen('release-current'), false);
 });

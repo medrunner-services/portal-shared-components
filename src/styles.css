@@ -16,6 +16,8 @@
 .mr-chat-row:hover,.mr-chat-row:focus-within { background:var(--mr-chat-hover); }
 .mr-chat-row[data-jump=true] { outline:2px solid #5865f2; outline-offset:-2px; }
 .mr-chat-body p { margin:0; }
+/* Markdown collapses runs of blank lines into one paragraph boundary. */
+.mr-chat-body p + p { margin-block-start:1lh; }
 .mr-chat-body { overflow-wrap:anywhere; }
 .mr-chat-body blockquote { border-inline-start:3px solid var(--mr-chat-muted); padding-inline-start:.75rem; margin:.25rem 0; }
 .mr-chat-body pre { white-space:pre-wrap; }

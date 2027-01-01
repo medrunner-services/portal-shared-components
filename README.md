@@ -23,8 +23,9 @@ Clone with `--recurse-submodules`, or run `git submodule update --init --recursi
 ## What’s New
 
 Import `WhatsNew` from `@medrunner/portal-shared-components/whats-new` in a Vue/Vite consumer.
-Pass the portal's generated `catalog`, session `storageKey`, translated `labels`, active `locale`, and an `assetUrl(path)` resolver for its Vite base path.
+Pass the portal's generated `catalog`, account-scoped local `storageKey`, translated `labels`, active `locale`, and an `assetUrl(path)` resolver for its Vite base path.
 The component includes its styles, Profile list, first-visit dialog, archive navigation, screenshot gallery, and diagram comparison.
+The dialog records the current catalog release ID in `localStorage` when shown, so it auto-opens once per release, account and browser profile. A new catalog release ID enables the next announcement; evidence or build-label updates do not. Profile can always reopen it manually. Storage failures fall back to memory for the running page.
 Keep each portal's release catalog and evidence assets in that portal.
 Release dates use the published calendar date for the exact label and the reader's local calendar day for the relative label.
 Legacy recap pages can carry a single release version and entries marked `historical: true`. Those entries need only an ID and title and appear as plain list items.
