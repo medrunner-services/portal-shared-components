@@ -102,23 +102,16 @@ function destination(reference, options) {
   return url ? options.link(url) : undefined;
 }
 
+// Compatibility alias: categories use the same presentation and identifier menu as channels.
 export const DiscordCategory = defineComponent({
   name: 'DiscordCategory',
   props: { id: { type: String, required: true }, name: String, guildId: String },
-  setup(props) {
-    const options = inject(context, null);
-    const reference = computed(() => ({ kind: 'channel', id: props.id, guildId: props.guildId ?? unref(options?.guildId) }));
-    watch([reference, () => props.name], () => { if (!props.name) void options?.client.load(reference.value).catch(() => {}); }, { immediate: true });
-    return () => {
-      const name = props.name ?? options?.client.peek(reference.value)?.name ?? props.id;
-      return h('span', { class: 'discord-category', style: 'display:inline-flex;align-items:center;gap:.375rem;min-width:0;max-width:100%;font-weight:600' }, [h(FolderIcon, { style:'width:1rem;height:1rem;flex-shrink:0', 'aria-hidden':true }), h('span', { title:name, style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, name)]);
-    };
-  }
+  setup: props => () => h(DiscordReference, { ...props, kind: 'channel', channelType: 4, navigate: false }),
 });
 
 export const DiscordReference = defineComponent({
   name: 'DiscordReference',
-  props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true }, hideId: Boolean, wrap: Boolean, active: Boolean, idActions: Object },
+  props: { kind: { type: String, required: true }, id: { type: String, required: true }, guildId: String, name: String, channelType: Number, avatar: Boolean, href: String, highlight: Boolean, lightTheme: { type: Boolean, default: undefined }, navigate: { type: Boolean, default: true }, hideId: Boolean, wrap: Boolean, active: Boolean, idActions: Object },
   setup(props) {
     const options = useOptions();
     const details = ref(null);
@@ -161,7 +154,7 @@ export const DiscordReference = defineComponent({
     onMounted(() => { mounted = true; load(reference.value); void prepareMention().catch(() => {}); });
     return () => {
       const entity = options.client.peek(reference.value);
-      const loading = !entity && resolving.value;
+      const loading = !props.name && !entity && resolving.value;
       if (loading) {
         const block = 'display:inline-block;background:rgba(127,127,127,.25);flex-shrink:0;';
         return h('span', {
@@ -172,10 +165,11 @@ export const DiscordReference = defineComponent({
           h('span', { 'aria-hidden': true, style: block + 'width:6em;max-width:100%;height:1em;border-radius:4px' }),
         ]);
       }
-      const label = entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
+      const label = props.name ?? entity?.name ?? (props.hideId ? options.labels.unavailable() : `${options.labels.unavailable()} (${props.id})`);
       const light = props.lightTheme ?? options.light?.() ?? false;
       const color = roleColor(entity?.color, light);
-      const mention = h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', 'data-wrap': String(props.wrap), 'data-active': String(props.active), 'data-navigate': String(props.navigate), style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, nativeReady.value ? mentionLabel(reference.value, label) : label);
+      const category = props.kind === 'channel' && (props.channelType ?? entity?.channelType) === 4;
+      const mention = category ? h('span', { class: 'discord-category', 'data-active': String(props.active), 'data-light': String(light), 'data-wrap': String(props.wrap) }, [h(FolderIcon, { 'aria-hidden': true }), h('span', {}, label)]) : h(nativeReady.value ? 'discord-mention' : 'span', { class: 'mr-discord-component', 'data-wrap': String(props.wrap), 'data-active': String(props.active), 'data-navigate': String(props.navigate), style: referenceStyle + (color ? `;--mr-role-tint:${roleTint(entity.color, light)};--mr-role-hover-tint:${roleTint(entity.color, light, true)}` : ''), key: `${props.kind}:${light}:${entity?.color ?? ''}`, type: props.kind === 'channel' ? channelPresentation(props.channelType ?? entity?.channelType) : props.kind, color, '.highlight': props.highlight, '.lightTheme': light }, nativeReady.value ? mentionLabel(reference.value, label) : label);
       const image = props.avatar && props.kind === 'user' ? failed.value > 1
         ? h(UserCircleIcon, { class: 'discord-reference-avatar', 'aria-hidden': true, width: 24, height: 24,
             style: 'width:24px;height:24px;flex-shrink:0;color:#5865f2' }) : h('img', {
@@ -183,14 +177,13 @@ export const DiscordReference = defineComponent({
         alt: '', width: 24, height: 24, style: 'border-radius:50%;width:24px;height:24px;object-fit:cover;flex-shrink:0', onError: () => { if (failed.value < 2) failed.value++; },
       }) : null;
       const href = props.navigate ? (props.href ? options.link(props.href) : destination(reference.value, options)) : undefined;
-      const attrs = { title: props.hideId ? undefined : props.id, onContextmenu: showDetails, onKeydown: showDetails, 'aria-busy': loading, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;min-width:0;' + referenceStyle, 'data-wrap': String(props.wrap), class: 'discord-reference' };
-      const referenceNode = href ? h('a', { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' }, [image, mention]) : h('span', attrs, [image, mention]);
-      if (!details.value) return referenceNode;
-      return h('span', { style: 'display:contents' }, [referenceNode, h(Teleport, { to: 'body' }, h('div', {
+      const attrs = { title: props.hideId ? undefined : props.id, onContextmenu: showDetails, onKeydown: showDetails, 'aria-busy': loading, tabindex: !props.navigate && props.idActions ? 0 : undefined, style: 'display:inline-flex;align-items:center;gap:0.35em;vertical-align:baseline;max-width:100%;min-width:0;' + referenceStyle, 'data-wrap': String(props.wrap), class: 'discord-reference' };
+      const referenceAttrs = href ? { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' } : attrs;
+      return h(href ? 'a' : 'span', referenceAttrs, [image, mention, details.value ? h(Teleport, { to: 'body' }, h('div', {
         ref: menu, class: 'mr-discord-component', role: 'menu', 'aria-label': props.idActions.copy,
         style: `position:fixed;left:${details.value.left}px;top:${details.value.top}px;z-index:10000;min-width:220px;padding:8px;border:1px solid #6b7280;border-radius:8px;background:${light ? '#fff' : '#1f2937'};color:${light ? '#111827' : '#f9fafb'};box-shadow:0 6px 20px #0003;font:14px var(--mr-discord-font)`,
         onMousedown: event => event.preventDefault(), onContextmenu: event => event.preventDefault(),
-      }, [h('code', { style: 'display:block;padding:4px 8px;user-select:all' }, props.id), h('button', { type: 'button', role: 'menuitem', 'aria-label': `${props.idActions.copy} ${props.id}`, onClick: copyId, style: 'display:block;width:100%;padding:6px 8px;text-align:left;background:transparent;color:inherit;border:0;cursor:pointer' }, copyState.value || props.idActions.copy), h('span', { role: 'status', style: 'position:absolute;width:1px;height:1px;overflow:hidden' }, copyState.value)]))]);
+      }, [h('code', { style: 'display:block;padding:4px 8px;user-select:all' }, props.id), h('button', { type: 'button', role: 'menuitem', 'aria-label': `${props.idActions.copy} ${props.id}`, onClick: copyId, style: 'display:block;width:100%;padding:6px 8px;text-align:left;background:transparent;color:inherit;border:0;cursor:pointer' }, copyState.value || props.idActions.copy), h('span', { role: 'status', style: 'position:absolute;width:1px;height:1px;overflow:hidden' }, copyState.value)])) : null]);
     };
   },
 });

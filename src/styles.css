@@ -128,3 +128,13 @@
 .discord-reference > .mr-discord-component { min-inline-size:0; max-inline-size:100%; }
 .discord-reference[data-wrap="false"] > .mr-discord-component { display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .discord-reference[data-wrap="true"] > .mr-discord-component { white-space:normal; overflow-wrap:anywhere; }
+
+/* Categories share channel reference interactions without pretending to be mentions. */
+.discord-category { display:inline-flex; align-items:center; gap:.375rem; min-inline-size:0; max-inline-size:100%; padding:0 .125rem; border-radius:.1875rem; font-weight:600; transition:background-color .12s,color .12s; }
+.discord-category > svg { inline-size:1rem; block-size:1rem; flex-shrink:0; }
+.discord-category > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.discord-category[data-wrap="true"] > span { white-space:normal; overflow-wrap:anywhere; }
+.discord-category:hover, .discord-reference:focus-visible .discord-category, .discord-category[data-active="true"] { background:color-mix(in srgb,currentColor 14%,transparent); color:#c7caff; }
+.discord-category[data-light="true"]:hover, .discord-reference:focus-visible .discord-category[data-light="true"], .discord-category[data-light="true"][data-active="true"] { color:#4549b7; }
+.discord-category:active { background:color-mix(in srgb,currentColor 24%,transparent); }
+@media (prefers-reduced-motion:reduce) { .discord-category { transition:none; } }

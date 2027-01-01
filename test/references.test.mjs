@@ -295,3 +295,32 @@ test('categories use a plain folder identity rather than a channel mention', asy
   assert.ok(root.querySelector('svg'));
   app.unmount();root.remove();
 });
+
+test('all channel references share category detection, metadata hints and the identifier menu', async () => {
+  const client = createMetadataClient(async () => [], '123');
+  const type = ref(4), name = ref('OPERATIONS'), active = ref(false);
+  const root = document.createElement('div'); document.body.append(root);
+  const app = createApp({ render: () => h(DiscordReference, { kind:'channel', id:'456', channelType:type.value, name:name.value, navigate:false, hideId:true, active:active.value, idActions:{copy:'Copy ID',copied:'Copied',failed:'Failed'} }) });
+  app.use(DiscordReferences,{client,guildId:'123',link:url=>url,labels:{loading:()=> 'Loading',unavailable:()=> 'Unavailable'}});
+  app.mount(root); await nextTick();
+  assert.equal(root.querySelector('.discord-reference-skeleton'), null);
+  assert.equal(root.textContent,'OPERATIONS');
+  assert.equal(root.querySelector('discord-mention'),null);
+  assert.equal(root.querySelector('button'),null);
+  active.value = true; await nextTick();
+  assert.equal(root.querySelector('.discord-category').dataset.active,'true');
+  const reference = root.querySelector('.discord-reference');
+  reference.focus();
+  reference.dispatchEvent(new window.KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true}));
+  await nextTick();
+  assert.equal(document.querySelector('[role="menu"] code').textContent,'456');
+  document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  await nextTick();
+  assert.equal(document.activeElement,reference);
+  type.value=2; name.value='Dispatch voice'; await nextTick();
+  await new Promise(resolve=>setTimeout(resolve,20)); await nextTick();
+  assert.equal(root.querySelector('.discord-category'),null);
+  assert.equal(root.querySelector('discord-mention').type,'voice');
+  assert.match(root.textContent,/Dispatch voice/);
+  app.unmount();root.remove();
+});

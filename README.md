@@ -78,3 +78,11 @@ This compatibility adapter is scoped to the Discord elements used by the package
 Use `:wrap="true"` for references in wrapping prose. `:active="true"` mirrors the
 mention hover appearance when a containing list row is hovered, focused or selected;
 it does not change the separate user-mention `highlight` behavior.
+
+Channel references detect Discord category type `4` and render a folder and name,
+with the same hover/active states and `idActions` context menu as other references.
+Pass `name` and `channelType` when directory or historical metadata is already known;
+these hints avoid a second loading placeholder and preserve the recorded identity.
+`DiscordCategory` remains a compatibility alias for a non-navigating category reference.
+With `navigate=false` and `idActions`, references support the keyboard context menu
+(Shift+F10 or the Context Menu key); Escape restores focus to the reference.

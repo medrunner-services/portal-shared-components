@@ -14,7 +14,7 @@ export function channelPresentation(type?: number | null): string;
 export function safeAvatar(url?: string | null): string | undefined;
 export function defaultAvatar(id: string): string;
 export const DiscordCategory: DefineComponent<{id: string; name?: string; guildId?: string}>;
-export const DiscordReference: DefineComponent<{kind: string; id: string; guildId?: string; avatar?: boolean; href?: string; highlight?: boolean; navigate?: boolean; hideId?: boolean; wrap?: boolean; active?: boolean; idActions?: {copy: string; copied: string; failed: string}; lightTheme?: boolean}>;
+export const DiscordReference: DefineComponent<{kind: string; id: string; guildId?: string; name?: string; channelType?: number; avatar?: boolean; href?: string; highlight?: boolean; navigate?: boolean; hideId?: boolean; wrap?: boolean; active?: boolean; idActions?: {copy: string; copied: string; failed: string}; lightTheme?: boolean}>;
 export const DiscordContent: DefineComponent<{text?: string | null; legacy?: boolean; highlightId?: string; highlightName?: string; lightTheme?: boolean; tag?: string}>;
 export const DiscordReferences: { install(app: App, options: { client: MetadataClient; guildId?: MaybeRef<string | undefined>; link(url: string): string; light?(): boolean; locale?(): string; labels: {loading(): string; unavailable(): string}; timestamp?(seconds: number, format: string): {label: string; title: string} }): void };
 declare module 'vue' {
