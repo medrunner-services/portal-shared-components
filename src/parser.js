@@ -2,6 +2,9 @@ import MarkdownIt from 'markdown-it';
 
 const native = /^<(?:@(!?)([1-9]\d{0,19})|@&([1-9]\d{0,19})|#([1-9]\d{0,19}))>/;
 const legacy = /^@([1-9]\d{0,19})(?!\d)/;
+export function mentionLabel(reference, name) {
+  return reference.kind === 'role' && reference.guildId && reference.id === reference.guildId && name === '@everyone' ? 'everyone' : name;
+}
 export const referenceKey = reference => `${reference.kind}:${reference.guildId ?? ''}:${reference.id}`;
 
 /** Parse before HTML sanitization, respecting Markdown code, escapes and link destinations. */
@@ -57,7 +60,7 @@ export function plainText(text, lookup, substitutions = {}, options = {}) {
     const reference = parsed.references[Number(index)];
     const result = lookup(reference);
     const name = reference.kind === 'user' ? substitutions[reference.id] ?? result?.name : result?.name;
-    return `${reference.kind === 'channel' ? '#' : '@'}${escapeText(name ?? reference.id)}`;
+    return `${reference.kind === 'channel' ? '#' : '@'}${escapeText(mentionLabel({ ...reference, guildId: reference.guildId ?? result?.reference?.guildId }, name ?? reference.id))}`;
   }).replace(/<[^>]*>/g, '').replace(/&(?:amp|lt|gt|quot|#39);/g, entity => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[entity]).trim();
 }
 function escapeText(value) { return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
