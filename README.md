@@ -73,3 +73,24 @@ frames follow the current owner document. Native Discord elements use their
 normal Lit rendering in the opener; adopted/new elements in PiP receive literal
 local shadow styles because constructed stylesheets cannot cross documents.
 This compatibility adapter is scoped to the Discord elements used by the package.
+
+
+## Portal runtime diagnostics
+
+The `./diagnostics` entry provides the shared error presentation, bounded local
+records, runtime ownership filter and bootstrap fallback. `./telemetry` installs
+the authenticated, analytics-consent-gated PostHog reporter. Consumers supply their
+portal/version, entry-module URL, public project token/ingestion host and reactive
+session accessor. Global failures require an owned script location; an extension
+frame followed by a portal frame is still external. Explicit portal catch and Vue
+component boundaries keep their owned failures. Unknown global failures keep the
+native browser console and do not display a portal popup.
+
+Error reports keep types, static script locations and cause types, with no
+free-form messages or URL parameters. PostHog auto-exception capture, click and
+pageview capture, surveys and replay are disabled; the outgoing property allowlist
+also excludes SDK session-entry/referring URLs. Tests verify consent, logout,
+identity, matching IDs and the sanitized payload boundary. The `./sourcemaps`
+build helper supports private source-map upload and deletion from public output;
+configure build-only service-account credentials separately from browser tokens.
+These source-only entries require the portals' Node 26/Vite toolchain.

@@ -11,7 +11,10 @@
     "./whats-new": {
       "types": "./src/whats-new/index.d.ts",
       "default": "./src/whats-new/WhatsNew.vue"
-    }
+    },
+    "./diagnostics": "./src/diagnostics.ts",
+    "./telemetry": "./src/telemetry.ts",
+    "./sourcemaps": "./src/sourcemaps.ts"
   },
   "repository": {
     "type": "git",
@@ -27,9 +30,11 @@
     "@heroicons/vue": "2.2.0",
     "@skyra/discord-components-core": "4.0.2",
     "dompurify": "3.5.0",
-    "markdown-it": "14.3.3"
+    "markdown-it": "14.3.3",
+    "posthog-js": "^1.468.1"
   },
   "devDependencies": {
+    "@posthog/rollup-plugin": "2.0.1",
     "jsdom": "29.0.1",
     "vue": "3.5.47"
   },
