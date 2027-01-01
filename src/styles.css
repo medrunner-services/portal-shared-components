@@ -134,7 +134,6 @@
 .discord-category > svg { inline-size:1rem; block-size:1rem; flex-shrink:0; }
 .discord-category > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .discord-category[data-wrap="true"] > span { white-space:normal; overflow-wrap:anywhere; }
-.discord-category:hover, .discord-reference:focus-visible .discord-category, .discord-category[data-active="true"] { background:color-mix(in srgb,currentColor 14%,transparent); color:#c7caff; }
-.discord-category[data-light="true"]:hover, .discord-reference:focus-visible .discord-category[data-light="true"], .discord-category[data-light="true"][data-active="true"] { color:#4549b7; }
+.discord-reference:hover .discord-category, .discord-reference:focus-visible .discord-category, .discord-category[data-active="true"] { background:color-mix(in srgb,currentColor 14%,transparent); }
 .discord-category:active { background:color-mix(in srgb,currentColor 24%,transparent); }
 @media (prefers-reduced-motion:reduce) { .discord-category { transition:none; } }
