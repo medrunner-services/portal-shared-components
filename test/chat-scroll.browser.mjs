@@ -46,6 +46,22 @@ const reset = async (count = 30) => {
   await settle(); feed.value.latest(); await settle();
 };
 const tests = [
+  ['paragraphs keep one blank line while ordinary line breaks stay compact', async () => {
+    await reset(1);
+    for (const separator of ['\n\n', '\n\n\n\n', '\r\n \r\n']) {
+      state.items[0].contents = `First line\nSecond line${separator}Next paragraph`;
+      await settle();
+      const body = container().querySelector('.mr-chat-body');
+      const paragraphs = body.querySelectorAll('p');
+      check(paragraphs.length === 2, 'paragraph boundary lost');
+      check(paragraphs[0].querySelectorAll('br').length === 1, 'ordinary line break lost');
+      const lineHeight = parseFloat(getComputedStyle(paragraphs[1]).lineHeight);
+      close(paragraphs[1].getBoundingClientRect().top - paragraphs[0].getBoundingClientRect().bottom,
+        lineHeight, 'one blank line between paragraphs');
+      close(parseFloat(getComputedStyle(paragraphs[0]).marginTop), 0, 'no leading blank line');
+      close(parseFloat(getComputedStyle(paragraphs[1]).marginBottom), 0, 'no trailing blank line');
+    }
+  }],
   ['new messages follow at the bottom, preserve history, and manual return hides the button', async () => {
     await reset(); state.items.push(message(40)); await settle(); close(gap(), 0, 'follow new message');
     const bottomInset = container().getBoundingClientRect().bottom - container().querySelector('discord-messages').getBoundingClientRect().bottom;
