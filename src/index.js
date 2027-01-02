@@ -241,3 +241,5 @@ export { useChatConversation } from './chat-conversation.js';
 
 export { useChatOutbox } from './chat-outbox.js';
 export { HistoryPresenceFilter } from './history-presence-filter.js';
+
+export { useChatAvailability } from './chat-availability.js';

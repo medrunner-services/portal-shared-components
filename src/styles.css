@@ -126,3 +126,6 @@
 .mr-history-presence-choice input { appearance:auto;width:.875rem;height:.875rem;margin:0;accent-color:var(--color-primary-600,#263d55); }
 .dark .mr-history-presence-trigger[aria-expanded=true] { color:var(--color-gray-300,#d1d5db); }
 .dark .mr-history-presence-panel { border-color:var(--color-gray-700,#374151);background:var(--color-gray-800,#1f2937);color:var(--color-gray-100,#f3f4f6); }
+
+.mr-chat-closed { display:flex; align-items:flex-start; gap:.625rem; padding:1rem; color:var(--mr-chat-fg); background:rgba(88,101,242,.12); border-top:1px solid #80848e33; }
+.mr-chat-closed svg { flex-shrink:0; }
