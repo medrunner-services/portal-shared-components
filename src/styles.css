@@ -19,6 +19,7 @@
 /* Markdown collapses runs of blank lines into one paragraph boundary. */
 .mr-chat-body p + p { margin-block-start:1lh; }
 .mr-chat-body { overflow-wrap:anywhere; }
+.mr-chat-deleted { color:var(--mr-chat-muted); font-style:italic; }
 .mr-chat-body blockquote { border-inline-start:3px solid var(--mr-chat-muted); padding-inline-start:.75rem; margin:.25rem 0; }
 .mr-chat-body pre { white-space:pre-wrap; }
 .mr-chat-body a { color:#00a8fc; }
