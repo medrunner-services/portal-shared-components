@@ -101,3 +101,21 @@ test('keeps catalog dates and leaves archived or incompatible builds without a f
     { version: 'v2.15.0', date: '2027-01-01' },
   ]);
 });
+
+
+test('a symbolic active endpoint takes its version and date solely from the build', () => {
+  const release = Object.freeze({ from: 'v2.13.0', to: 'current', reviewedTo: 'v2.13.0-dev.21', dates: Object.freeze({ 'v2.13.0': '2026-12-27' }) });
+  for (const [build, expected] of [['2.13.0-dev.22+g1234567', 'v2.13.0-dev.22'], ['2.13.0', 'v2.13.0'], ['2.14.0', 'v2.14.0']]) {
+    assert.deepEqual(resolveRecapVersions(release, build, '2027-01-03'), [
+      { version: 'v2.13.0', date: '2026-12-27' },
+      { version: expected, date: '2027-01-03' },
+    ]);
+  }
+  for (const build of [undefined, 'invalid']) {
+    assert.deepEqual(resolveRecapVersions(release, build, '2027-01-03'), [
+      { version: 'v2.13.0', date: '2026-12-27' },
+    ]);
+  }
+  assert.equal(release.to, 'current');
+  assert.equal(release.reviewedTo, 'v2.13.0-dev.21');
+});
