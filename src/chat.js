@@ -41,7 +41,7 @@ export const ChatActions = defineComponent({
       buttons[index]?.focus();
     };
     return () => h('div', { ref: root, class: 'mr-chat-actions', 'data-open': open.value,
-      onFocusout: event => { if (!root.value.contains(event.relatedTarget)) close(false); } }, [
+      onFocusout: event => { if (!event.currentTarget.contains(event.relatedTarget)) close(false); } }, [
       h('button', { ref: trigger, type: 'button', class: 'mr-chat-trigger', title: props.label, 'aria-label': props.label,
         'aria-haspopup': 'menu', 'aria-expanded': open.value, onClick: toggle, onKeydown: event => { if (event.key === 'Escape') close(); } }, [h(EllipsisHorizontalIcon, { style: 'width:18px;height:18px;flex-shrink:0', 'aria-hidden': true })]),
       open.value ? h('div', { ref: menu, role: 'menu', 'aria-label': props.label, class: 'mr-chat-menu', onKeydown: keys },
@@ -130,7 +130,7 @@ export function createChatComponents(Content, useOptions) {
             '.lightTheme': props.lightTheme, '.messageBodyOnly': continuation && !item.reply, '.edited': false,
             '.highlight': false, '.twentyFour': true,
             style: { opacity: item.local && !item.error ? '.55' : '1' },
-          }, [h(Content, { class: 'mr-chat-body', text: item.deleted ? props.labels.deleted : !expanded.value[item.id] && item.contents.length > 500 ? item.contents.slice(0, 500) + '…' : item.contents,
+          }, [h(Content, { class: ['mr-chat-body', item.deleted ? 'mr-chat-deleted' : ''], text: item.deleted ? props.labels.deleted : !expanded.value[item.id] && item.contents.length > 500 ? item.contents.slice(0, 500) + '…' : item.contents,
             legacy: true, lightTheme: props.lightTheme, highlightId: props.highlightId, highlightName: props.highlightName }),
             item.edited ? h('span', { class: 'mr-chat-edited', title: item.updated ? timestampLabel(item.updated) : undefined }, `(${props.labels.edited})`) : null,
             !item.deleted && item.contents.length > 500 && !expanded.value[item.id] ? h('button', { type: 'button',

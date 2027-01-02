@@ -109,6 +109,32 @@ test('message actions support explicit touch activation, keyboard movement, Esca
   app.unmount();
 });
 
+test('deleting a focused message tears down its actions without a focusout error', async () => {
+  const state = reactive({ items: [row('delete-me')] });
+  const errors = [];
+  const app = mount(() => h(ChatFeed, { items: state.items, labels,
+    actions: () => [{ id: 'delete', label: 'Delete' }],
+    onAction: () => { state.items[0].deleted = true; state.items[0].contents = ''; },
+  }));
+  app.config.errorHandler = error => errors.push(error);
+  try {
+    await flush();
+    const actions = document.querySelector('.mr-chat-actions');
+    actions.querySelector('.mr-chat-trigger').click(); await flush();
+    const button = actions.querySelector('[role=menuitem]');
+    assert.equal(document.activeElement, button);
+    button.click(); await flush();
+    assert.equal(document.querySelector('.mr-chat-actions'), null);
+    // Removal can deliver focusout after Vue has cleared the component's element refs.
+    // JSDOM does not emit that browser event when it removes the focused element.
+    actions.dispatchEvent(new dom.window.FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+    assert.deepEqual(errors, []);
+    const body = document.querySelector('.mr-chat-body');
+    assert.equal(body.textContent.trim(), labels.deleted);
+    assert.ok(body.classList.contains('mr-chat-deleted'));
+  } finally { app.unmount(); }
+});
+
 test('reply deletion, pin list density and long-message expansion keep controlled presentation', async () => {
   const pins = reactive([ { ...row('pin'), pinned: true, contents: 'A pinned instruction' } ]);
   const items = [{ ...row('long'), contents: 'x'.repeat(700), reply: { id: 'deleted', deleted: true } }];
