@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+const dom = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true });
+for (const name of ['window', 'document', 'HTMLElement', 'Element', 'SVGElement', 'Node']) globalThis[name] = dom.window[name];
+const { createApp, h, nextTick, reactive } = await import('vue');
+const { useChatAvailability } = await import('../src/chat-availability.js');
+
+test('API time controls expiry, focus refresh and scope disposal without a browser one-hour rule', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const scope = reactive({ id: 'a', open: true, window: { serverNow: new Date('2020-01-01T00:00:00Z'), closesAt: new Date('2020-01-01T00:00:01Z') } });
+  let availability, refreshes = 0;
+  const app = createApp({ setup() {
+    availability = useChatAvailability(() => scope, async () => { refreshes++; });
+    return () => availability.canCompose.value ? h('textarea') : h('div', { role: 'status' }, 'Read-only');
+  } });
+  app.mount('#root');
+  assert.equal(availability.canCompose.value, true, 'uses server timestamps even though the device is years ahead');
+  t.mock.timers.tick(999);
+  assert.equal(availability.canCompose.value, true);
+  t.mock.timers.tick(1);
+  await nextTick();
+  assert.equal(availability.canCompose.value, false);
+  assert.equal(document.querySelector('textarea'), null);
+  assert.equal(document.querySelector('[role=status]').textContent, 'Read-only');
+  scope.window = { serverNow: new Date('2020-01-01T00:00:01Z'), closesAt: new Date('2020-01-01T00:00:02Z') };
+  assert.equal(availability.canCompose.value, true);
+  window.dispatchEvent(new dom.window.Event('focus'));
+  await nextTick();
+  assert.equal(availability.canCompose.value, true, 'an unexpired window stays visible while refreshing');
+  assert.ok(refreshes >= 2);
+  scope.id = 'b'; scope.open = false;
+  await nextTick();
+  assert.equal(availability.canCompose.value, false);
+  const beforeUnmount = refreshes;
+  app.unmount();
+  t.mock.timers.tick(10_000);
+  window.dispatchEvent(new dom.window.Event('focus'));
+  assert.equal(refreshes, beforeUnmount);
+});
