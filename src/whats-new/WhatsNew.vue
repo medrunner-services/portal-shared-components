@@ -14,6 +14,9 @@ const seen = createWhatsNewState(props.storageKey);
 const currentIndex = props.catalog.releases.findIndex(release => release.id === props.catalog.current);
 const index = ref(currentIndex);
 const release = computed(() => props.catalog.releases[index.value]);
+const releaseBuild = computed(() => release.value?.id === props.catalog.current
+  ? { buildVersion: props.buildVersion, buildDate: props.buildDate }
+  : {});
 const selected = shallowRef<{ change: ChangeNote; kind: ChangeKind }>();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const closeButton = useTemplateRef<HTMLButtonElement>('closeButton');
@@ -109,7 +112,7 @@ onBeforeUnmount(() => clearTimeout(clock));
     <div v-if="!announcement" class="mr-wn-card">
       <WhatsNewReleaseList
         :release="release" :index="index" :count="catalog.releases.length"
-        :labels="labels" :locale="locale" :today="today" :build-version="release.id === catalog.current ? buildVersion : undefined"
+        :labels="labels" :locale="locale" :today="today" v-bind="releaseBuild"
         @navigate="navigate" @select="selectChange"
       />
     </div>
@@ -140,7 +143,7 @@ onBeforeUnmount(() => clearTimeout(clock));
           <p v-if="release.introduction" :id="introductionId" class="mr-wn-introduction">{{ release.introduction }}</p>
           <WhatsNewReleaseList
             :release="release" :index="index" :count="catalog.releases.length" two-columns
-            :labels="labels" :locale="locale" :today="today" :build-version="release.id === catalog.current ? buildVersion : undefined"
+            :labels="labels" :locale="locale" :today="today" v-bind="releaseBuild"
             @navigate="navigate" @select="selectChange"
           />
         </template>

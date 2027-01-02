@@ -54,5 +54,6 @@ export interface WhatsNewProps {
   labels: WhatsNewLabels;
   locale: string;
   buildVersion?: string;
+  buildDate?: string;
   assetUrl: (path: string) => string;
 }

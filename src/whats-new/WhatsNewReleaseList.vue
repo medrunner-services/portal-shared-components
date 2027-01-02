@@ -2,7 +2,7 @@
 import { ChevronLeftIcon, ChevronRightIcon, ArrowRightIcon } from "@heroicons/vue/20/solid";
 import type { ChangeKind, ChangeNote, ReleaseSet, WhatsNewLabels } from './types';
 import { computed } from 'vue';
-import { createReleaseDateFormatter, resolveRecapEndpoint } from './state.js';
+import { createReleaseDateFormatter, resolveRecapVersions } from './state.js';
 import WhatsNewKindIcon from './WhatsNewKindIcon.vue';
 
 const props = defineProps<{
@@ -13,6 +13,7 @@ const props = defineProps<{
   locale: string;
   today: Date;
   buildVersion?: string;
+  buildDate?: string;
   twoColumns?: boolean;
 }>();
 const emit = defineEmits<{
@@ -22,12 +23,8 @@ const emit = defineEmits<{
 
 const versions = computed(() => {
   const format = createReleaseDateFormatter(props.locale, props.today);
-  const { from } = props.release;
-  const to = resolveRecapEndpoint(props.release.to, props.buildVersion);
-  return (from ? [from, to] : [to]).map(version => {
-    const date = props.release.dates[version];
-    return { version, date, label: format(date) };
-  });
+  return resolveRecapVersions(props.release, props.buildVersion, props.buildDate)
+    .map(({ version, date }) => ({ version, date, label: format(date) }));
 });
 </script>
 

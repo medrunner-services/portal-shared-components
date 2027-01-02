@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createReleaseDateFormatter, createWhatsNewState, resolveRecapEndpoint } from '../src/whats-new/state.js';
+import { createReleaseDateFormatter, createWhatsNewState, resolveRecapEndpoint, resolveRecapVersions } from '../src/whats-new/state.js';
 
 test('uses the CI release in the active range only within the reviewed release line', () => {
   const reviewed = 'v2.13.0-dev.12';
@@ -70,4 +70,34 @@ test('remembers seen releases in the running portal when storage is blocked', t 
   assert.equal(createWhatsNewState('blocked:account-a').hasSeen('release-current'), true);
   assert.equal(seen.hasSeen('release-next'), false);
   assert.equal(createWhatsNewState('blocked:account-b').hasSeen('release-current'), false);
+});
+
+
+test('uses the build date only for a matching undated endpoint without changing reviewed evidence', () => {
+  const release = Object.freeze({ from: 'v2.14.1', to: 'v2.15.0-dev.7', dates: Object.freeze({ 'v2.14.1': '2026-12-28' }) });
+  for (const built of ['2.15.0-dev.7', 'v2.15.0-dev.8+g1234567', '2.15.0']) {
+    assert.deepEqual(resolveRecapVersions(release, built, '2027-01-03'), [
+      { version: 'v2.14.1', date: '2026-12-28' },
+      { version: resolveRecapEndpoint(release.to, built), date: '2027-01-03' },
+    ]);
+  }
+  assert.equal(release.to, 'v2.15.0-dev.7');
+  assert.equal(release.dates[release.to], undefined);
+});
+
+test('keeps catalog dates and leaves archived or incompatible builds without a fallback', () => {
+  const release = { from: 'v2.14.1', to: 'v2.15.0-dev.7', dates: { 'v2.14.1': '2026-12-28', 'v2.15.0-dev.7': '2027-01-01' } };
+  assert.equal(resolveRecapVersions(release, '2.15.0-dev.7', '2027-01-03')[1].date, '2027-01-01');
+  assert.equal(resolveRecapVersions(release)[1].date, '2027-01-01');
+  const undated = { ...release, dates: {} };
+  for (const built of [undefined, 'invalid', '2.15.0-dev.6', '2.16.0-dev.1']) {
+    assert.deepEqual(resolveRecapVersions(undated, built, '2027-01-03'), [
+      { version: 'v2.14.1', date: undefined },
+      { version: 'v2.15.0-dev.7', date: undefined },
+    ]);
+  }
+  assert.equal(resolveRecapVersions(undated, '2.15.0-dev.7')[1].date, undefined);
+  assert.deepEqual(resolveRecapVersions({ to: 'v2.15.0', dates: { 'v2.15.0': '2027-01-01' } }), [
+    { version: 'v2.15.0', date: '2027-01-01' },
+  ]);
 });

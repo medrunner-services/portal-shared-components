@@ -22,6 +22,11 @@ Clone with `--recurse-submodules`, or run `git submodule update --init --recursi
 
 ## What’s New
 
+Consumers may pass `buildVersion` and `buildDate` (a UTC `YYYY-MM-DD` build date).
+Only the active range receives these values: an accepted build version on the reviewed release
+line can display its build date when its endpoint has no catalog date. Catalog dates take
+precedence, while archived dates and all evidence versions remain fixed.
+
 Import `WhatsNew` from `@medrunner/portal-shared-components/whats-new` in a Vue/Vite consumer.
 Pass the portal's generated `catalog`, account-scoped local `storageKey`, translated `labels`, active `locale`, and an `assetUrl(path)` resolver for its Vite base path.
 The component includes its styles, Profile list, first-visit dialog, archive navigation, screenshot gallery, and diagram comparison.
