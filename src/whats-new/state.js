@@ -20,8 +20,9 @@ const dayMs = 86_400_000;
 
 function resolveBuildEndpoint(reviewedVersion, buildVersion) {
   const release = /^(\d+\.\d+\.\d+)(?:-([a-z]+)\.(\d+))?$/i;
-  const reviewed = release.exec(reviewedVersion.replace(/^v/, ''));
   const built = release.exec((buildVersion ?? '').replace(/^v/, '').split('+')[0]);
+  if (reviewedVersion === 'current') return built ? 'v' + built[0] : undefined;
+  const reviewed = release.exec(reviewedVersion.replace(/^v/, ''));
   if (!reviewed || !built || reviewed[1] !== built[1]) return undefined;
   if (!built[2] || (built[2] === reviewed[2] && Number(built[3]) >= Number(reviewed[3]))) {
     return 'v' + built[0];
@@ -29,7 +30,7 @@ function resolveBuildEndpoint(reviewedVersion, buildVersion) {
   return undefined;
 }
 
-/** Let CI name the active range within the same release line as its reviewed evidence. */
+/** Let CI name the active range; legacy versioned endpoints stay on their reviewed release line. */
 export function resolveRecapEndpoint(reviewedVersion, buildVersion) {
   return resolveBuildEndpoint(reviewedVersion, buildVersion) ?? reviewedVersion;
 }
@@ -40,7 +41,10 @@ export function resolveRecapVersions({ from, to, dates }, buildVersion, buildDat
   const version = built ?? to;
   return [
     ...(from ? [{ version: from, date: dates[from] }] : []),
-    { version, date: dates[version] ?? (built ? buildDate : undefined) },
+    ...(to === 'current' && !built ? [] : [{
+      version,
+      date: to === 'current' ? buildDate : dates[version] ?? (built ? buildDate : undefined),
+    }]),
   ];
 }
 

@@ -25,7 +25,9 @@ export interface HistoricalChange {
 export interface ReleaseSet {
   id: string;
   from?: string;
+  /** 'current' uses build metadata in the active header; evidence retains reviewed versions. */
   to: string;
+  reviewedTo?: string;
   dates: Readonly<Record<string, string | undefined>>;
   introduction?: string;
   groups: readonly { kind: ChangeKind; heading: string; changes: readonly (ChangeNote | HistoricalChange)[] }[];
